@@ -11,51 +11,65 @@ import "../App.css";
 function HomeComponent() {
     let navigate = useNavigate();
     const [meetingCode, setMeetingCode] = useState("");
+    const [isJoining, setIsJoining] = useState(false);
     const { addToUserHistory } = useContext(AuthContext);
 
-    // ইউজারের নাম বা ছবি থাকলে তা নিয়ে আসা
     const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
     const userAvatar = localStorage.getItem("user_avatar") || storedUser.photoURL || "";
 
     let handleJoinVideoCall = async () => {
-        if (!meetingCode.trim()) return alert("অনুগ্রহ করে একটি মিটিং কোড দিন!");
-        if (addToUserHistory) await addToUserHistory(meetingCode);
-        navigate(`/${meetingCode}`);
+        if (isJoining) return;
+        const rawInput = meetingCode.trim();
+        if (!rawInput) return alert("অনুগ্রহ করে একটি মিটিং কোড দিন!");
+
+        // পুরো URL পেস্ট করলেও শুধু শেষের রুম কোডটি বের করে নেবে (ডাবল হবে না)
+        const cleanRoomCode = rawInput.includes("/")
+            ? rawInput.split("/").filter(Boolean).pop()
+            : rawInput;
+
+        setIsJoining(true);
+        try {
+            if (addToUserHistory) {
+                await addToUserHistory(cleanRoomCode);
+            }
+        } catch (err) {
+            console.error("History API error:", err);
+        } finally {
+            setIsJoining(false);
+            navigate(`/${cleanRoomCode}`);
+        }
     };
 
-    // সরাসরি ল্যান্ডিং পেজে (/) নিয়ে যাওয়ার লগআউট ফাংশন
     const handleLogout = () => {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
         localStorage.removeItem("user_avatar");
         localStorage.removeItem("user_bio");
-        navigate("/"); // ল্যান্ডিং পেজের পাথ
+        navigate("/");
     };
 
     return (
         <div className="homeContainer">
-            {/* Top Navbar */}
             <div className="navBar">
                 <div style={{ display: "flex", alignItems: "center" }}>
                     <h2 className='brandLogoHeading'>
-                        <img 
-                            src='/icon1.png' 
-                            alt="Patshala Logo" 
+                        <img
+                            src='/icon1.png'
+                            alt="Patshala Logo"
                             className='brandLogoImg'
-                        /> 
+                        />
                         Patshala
                     </h2>
                 </div>
 
                 <div className="navActions" style={{ display: "flex", alignItems: "center", gap: "15px" }}>
-                    {/* User Profile Button */}
-                    <div 
-                        className="historyBtn" 
+                    <div
+                        className="historyBtn"
                         onClick={() => navigate("/profile")}
                         style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }}
                     >
-                        <Avatar 
-                            src={userAvatar} 
+                        <Avatar
+                            src={userAvatar}
                             sx={{ width: 30, height: 30, bgcolor: "#FF9839", fontSize: 14 }}
                         >
                             {storedUser.name ? storedUser.name[0]?.toUpperCase() : "P"}
@@ -63,7 +77,6 @@ function HomeComponent() {
                         <p className="historyText">Profile</p>
                     </div>
 
-                    {/* History Button */}
                     <div className="historyBtn" onClick={() => navigate("/history")}>
                         <IconButton size="small" style={{ color: "#FF9839", padding: 0 }}>
                             <RestoreIcon />
@@ -71,8 +84,7 @@ function HomeComponent() {
                         <p className="historyText">History</p>
                     </div>
 
-                    {/* Logout Button */}
-                    <Button 
+                    <Button
                         className="logoutBtn"
                         onClick={handleLogout}
                         startIcon={<LogoutIcon />}
@@ -82,7 +94,6 @@ function HomeComponent() {
                 </div>
             </div>
 
-            {/* Hero Section */}
             <div className="meetContainer">
                 <div className="leftPanel">
                     <div className="heroCard">
@@ -95,12 +106,12 @@ function HomeComponent() {
                         </p>
 
                         <div className="joinInputGroup">
-                            <TextField 
+                            <TextField
                                 fullWidth
-                                onChange={e => setMeetingCode(e.target.value)} 
+                                onChange={e => setMeetingCode(e.target.value)}
                                 value={meetingCode}
-                                id="outlined-basic" 
-                                label="Enter Meeting Code" 
+                                id="outlined-basic"
+                                label="Enter Meeting Code"
                                 variant="outlined"
                                 InputProps={{
                                     startAdornment: (
@@ -109,8 +120,8 @@ function HomeComponent() {
                                         </InputAdornment>
                                     ),
                                 }}
-                                sx={{ 
-                                    input: { color: 'white' }, 
+                                sx={{
+                                    input: { color: 'white' },
                                     label: { color: '#94a3b8' },
                                     '& .MuiOutlinedInput-root': {
                                         '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.2)' },
@@ -119,12 +130,13 @@ function HomeComponent() {
                                     }
                                 }}
                             />
-                            <Button 
+                            <Button
                                 className="joinBtn"
-                                onClick={handleJoinVideoCall} 
+                                onClick={handleJoinVideoCall}
+                                disabled={isJoining}
                                 variant='contained'
                             >
-                                Join Room
+                                {isJoining ? "Joining..." : "Join Room"}
                             </Button>
                         </div>
                     </div>

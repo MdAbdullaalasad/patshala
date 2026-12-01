@@ -19,7 +19,23 @@ var connections = {};
 
 const peerConfigConnections = {
     "iceServers": [
-        { "urls": "stun:stun.l.google.com:19302" }
+        { "urls": "stun:stun.l.google.com:19302" },
+        { "urls": "stun:stun1.l.google.com:19302" },
+        {
+            "urls": "turn:openrelay.metered.ca:80",
+            "username": "openrelayproject",
+            "credential": "openrelayproject"
+        },
+        {
+            "urls": "turn:openrelay.metered.ca:443",
+            "username": "openrelayproject",
+            "credential": "openrelayproject"
+        },
+        {
+            "urls": "turn:openrelay.metered.ca:443?transport=tcp",
+            "username": "openrelayproject",
+            "credential": "openrelayproject"
+        }
     ]
 };
 
@@ -27,7 +43,7 @@ export default function VideoMeetComponent() {
     var socketRef = useRef();
     let socketIdRef = useRef();
     let localVideoref = useRef();
-    let xrayStreamRef = useRef(null); // X-Ray কম্বাইন্ড স্ট্রিম সংরক্ষণের জন্য
+    let xrayStreamRef = useRef(null);
 
     let [videoAvailable, setVideoAvailable] = useState(true);
     let [audioAvailable, setAudioAvailable] = useState(true);
@@ -36,7 +52,7 @@ export default function VideoMeetComponent() {
     let [audio, setAudio] = useState(true);
     let [screen, setScreen] = useState(false);
 
-    // AI X-Ray Mirror States ('skull' | 'hand' | 'body')
+    // AI X-Ray Mirror States
     let [xrayActive, setXrayActive] = useState(false);
     let [xrayMode, setXrayMode] = useState('skull');
 
@@ -47,15 +63,46 @@ export default function VideoMeetComponent() {
     let [message, setMessage] = useState("");
     let [newMessages, setNewMessages] = useState(0);
 
+    // লাইভ ভয়েস ট্রান্সক্রিপশন ও ডায়ালগ স্টেট
+    let [spokenDialogues, setSpokenDialogues] = useState([]);
+    let [liveCaption, setLiveCaption] = useState("");
+    let [isVoiceListening, setIsVoiceListening] = useState(false);
+    let [speechLang, setSpeechLang] = useState("bn-BD");
+
+    const spokenDialoguesRef = useRef([]);
+    const latestInterimSpeechRef = useRef({ speaker: "", text: "" });
+    const recognitionRef = useRef(null);
+
+    const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
     let [askForUsername, setAskForUsername] = useState(true);
-    let [username, setUsername] = useState("");
+    let [username, setUsername] = useState(storedUser.name || "");
     let [meetingStartTime, setMeetingStartTime] = useState(null);
 
     const videoRef = useRef([]);
     let [videos, setVideos] = useState([]);
 
+    // ডায়ালগ যোগ করার সেন্ট্রাল ফাংশন (ভয়েস + চ্যাট উভয়ই সেভ হবে)
+    const appendDialogueEntry = (speaker, text) => {
+        const clean = (text || "").trim();
+        if (!clean) return;
+
+        const last = spokenDialoguesRef.current[spokenDialoguesRef.current.length - 1];
+        if (last && last.sender === speaker && last.data === clean) return;
+
+        const updated = [...spokenDialoguesRef.current, { sender: speaker, data: clean }];
+        spokenDialoguesRef.current = updated;
+        setSpokenDialogues(updated);
+    };
+
     useEffect(() => {
         getPermissions();
+        return () => {
+            if (recognitionRef.current) {
+                const rec = recognitionRef.current;
+                recognitionRef.current = null;
+                try { rec.stop(); } catch (e) { }
+            }
+        };
     }, []);
 
     useEffect(() => {
@@ -65,37 +112,70 @@ export default function VideoMeetComponent() {
     }, [screen]);
 
     const getPermissions = async () => {
-        try {
-            const userMediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            if (userMediaStream) {
-                setVideoAvailable(true);
-                setAudioAvailable(true);
-                window.localStream = userMediaStream;
-                if (localVideoref.current) {
-                    localVideoref.current.srcObject = userMediaStream;
-                }
-            }
+        let hasVideo = false;
+        let hasAudio = false;
 
-            if (navigator.mediaDevices.getDisplayMedia) {
-                setScreenAvailable(true);
-            } else {
-                setScreenAvailable(false);
+        try {
+            const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            if (vStream) {
+                hasVideo = true;
+                vStream.getTracks().forEach(t => t.stop());
             }
-        } catch (error) {
-            console.error("Camera/Mic Permission Error:", error);
-            setVideoAvailable(false);
-            setAudioAvailable(false);
+        } catch (e) { }
+
+        try {
+            const aStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (aStream) {
+                hasAudio = true;
+                aStream.getTracks().forEach(t => t.stop());
+            }
+        } catch (e) { }
+
+        setVideoAvailable(hasVideo);
+        setAudioAvailable(hasAudio);
+
+        if (hasVideo || hasAudio) {
+            try {
+                const userMediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: hasVideo,
+                    audio: hasAudio
+                });
+                if (userMediaStream) {
+                    window.localStream = userMediaStream;
+                    if (localVideoref.current) {
+                        localVideoref.current.srcObject = userMediaStream;
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to acquire combined stream:", error);
+            }
         }
+
+        if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+            setScreenAvailable(true);
+        } else {
+            setScreenAvailable(false);
+        }
+    };
+
+    const attachStreamTracks = (pc, stream) => {
+        if (!pc || !stream) return;
+        const senders = pc.getSenders();
+        stream.getTracks().forEach((track) => {
+            const existingSender = senders.find(s => s.track && s.track.kind === track.kind);
+            if (existingSender) {
+                existingSender.replaceTrack(track).catch(e => console.log("replaceTrack error:", e));
+            } else {
+                pc.addTrack(track, stream);
+            }
+        });
     };
 
     let getDislayMedia = () => {
         if (navigator.mediaDevices.getDisplayMedia) {
             navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
                 .then(getDislayMediaSuccess)
-                .catch((e) => {
-                    console.log(e);
-                    setScreen(false);
-                });
+                .catch(() => setScreen(false));
         }
     };
 
@@ -104,7 +184,7 @@ export default function VideoMeetComponent() {
             if (window.localStream) {
                 window.localStream.getTracks().forEach(track => track.stop());
             }
-        } catch (e) { console.log(e); }
+        } catch (e) { }
 
         window.localStream = stream;
         if (localVideoref.current) {
@@ -113,7 +193,7 @@ export default function VideoMeetComponent() {
 
         for (let id in connections) {
             if (id === socketIdRef.current) continue;
-            connections[id].addStream(window.localStream);
+            attachStreamTracks(connections[id], window.localStream);
             connections[id].createOffer().then((description) => {
                 connections[id].setLocalDescription(description)
                     .then(() => {
@@ -122,32 +202,6 @@ export default function VideoMeetComponent() {
                     .catch(e => console.log(e));
             });
         }
-
-        stream.getTracks().forEach(track => track.onended = () => {
-            setVideo(false);
-            setAudio(false);
-            try {
-                let tracks = localVideoref.current.srcObject.getTracks();
-                tracks.forEach(track => track.stop());
-            } catch (e) { console.log(e); }
-
-            let blackSilence = (...args) => new MediaStream([black(...args), silence()]);
-            window.localStream = blackSilence();
-            if (localVideoref.current) {
-                localVideoref.current.srcObject = window.localStream;
-            }
-
-            for (let id in connections) {
-                connections[id].addStream(window.localStream);
-                connections[id].createOffer().then((description) => {
-                    connections[id].setLocalDescription(description)
-                        .then(() => {
-                            socketRef.current.emit('signal', id, JSON.stringify({ 'sdp': connections[id].localDescription }));
-                        })
-                        .catch(e => console.log(e));
-                });
-            }
-        });
     };
 
     let getUserMedia = () => {
@@ -155,11 +209,6 @@ export default function VideoMeetComponent() {
             navigator.mediaDevices.getUserMedia({ video: video, audio: audio })
                 .then(getUserMediaSuccess)
                 .catch((e) => console.log(e));
-        } else {
-            try {
-                let tracks = localVideoref.current.srcObject.getTracks();
-                tracks.forEach(track => track.stop());
-            } catch (e) { }
         }
     };
 
@@ -168,7 +217,7 @@ export default function VideoMeetComponent() {
             if (window.localStream) {
                 window.localStream.getTracks().forEach(track => track.stop());
             }
-        } catch (e) { console.log(e); }
+        } catch (e) { }
 
         window.localStream = stream;
         if (localVideoref.current) {
@@ -177,7 +226,7 @@ export default function VideoMeetComponent() {
 
         for (let id in connections) {
             if (id === socketIdRef.current) continue;
-            connections[id].addStream(window.localStream);
+            attachStreamTracks(connections[id], window.localStream);
             connections[id].createOffer().then((description) => {
                 connections[id].setLocalDescription(description)
                     .then(() => {
@@ -189,16 +238,6 @@ export default function VideoMeetComponent() {
 
         stream.getTracks().forEach(track => track.onended = () => {
             setScreen(false);
-            try {
-                let tracks = localVideoref.current.srcObject.getTracks();
-                tracks.forEach(track => track.stop());
-            } catch (e) { console.log(e); }
-
-            let blackSilence = (...args) => new MediaStream([black(...args), silence()]);
-            window.localStream = blackSilence();
-            if (localVideoref.current) {
-                localVideoref.current.srcObject = window.localStream;
-            }
             getUserMedia();
         });
     };
@@ -225,66 +264,182 @@ export default function VideoMeetComponent() {
         }
     };
 
-    let connectToSocketServer = () => {
+    // ভয়েস রিকগনিশন শুরু করার ফাংশন
+    const startLiveVoiceTranscription = (speakerName, langCode = "bn-BD") => {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            setLiveCaption("Chrome বা Edge ব্রাউজার ব্যবহার করুন অথবা ইন-কল চ্যাটে লিখুন।");
+            return;
+        }
+
+        if (recognitionRef.current) {
+            try { recognitionRef.current.stop(); } catch (e) { }
+            recognitionRef.current = null;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = langCode;
+
+        recognition.onstart = () => {
+            setIsVoiceListening(true);
+        };
+
+        recognition.onresult = (event) => {
+            let interimText = "";
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const transcript = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    const cleanText = transcript.trim();
+                    if (cleanText) {
+                        latestInterimSpeechRef.current = { speaker: "", text: "" };
+                        setLiveCaption(`${speakerName}: ${cleanText}`);
+
+                        // ১. সাথে সাথে নিজের ডায়ালগে যোগ করা
+                        appendDialogueEntry(speakerName, cleanText);
+
+                        // ২. অপোনেন্টের কাছেও পাঠানো
+                        if (socketRef.current && socketRef.current.connected) {
+                            socketRef.current.emit('voice-transcript', cleanText, speakerName);
+                        }
+                    }
+                } else {
+                    interimText += transcript;
+                }
+            }
+            if (interimText.trim()) {
+                latestInterimSpeechRef.current = { speaker: speakerName, text: interimText.trim() };
+                setLiveCaption(`${speakerName} (বলছেন...): ${interimText.trim()}`);
+            }
+        };
+
+        recognition.onerror = (event) => {
+            if (event.error === 'not-allowed') {
+                setLiveCaption("মাইক্রোফোন ব্লক করা আছে! চ্যাটবক্সে লিখলেও ডায়ালগ সেভ হবে।");
+                setIsVoiceListening(false);
+            } else if (event.error === 'network') {
+                setLiveCaption("ব্রাউজার স্পিচ নেটওয়ার্ক এরর — চ্যাটবক্সে লিখলে ডায়ালগ সেভ হবে।");
+            } else if (event.error === 'language-not-supported' && langCode === 'bn-BD') {
+                setSpeechLang("en-US");
+                startLiveVoiceTranscription(speakerName, "en-US");
+            }
+        };
+
+        recognition.onend = () => {
+            // থেমে যাওয়ার আগে কোনো অসম্পূর্ণ বাক্য থাকলে তা সেভ করে নেওয়া
+            if (latestInterimSpeechRef.current.text) {
+                appendDialogueEntry(
+                    latestInterimSpeechRef.current.speaker || speakerName,
+                    latestInterimSpeechRef.current.text
+                );
+                latestInterimSpeechRef.current = { speaker: "", text: "" };
+            }
+
+            if (recognitionRef.current === recognition) {
+                try {
+                    recognition.start();
+                } catch (e) { }
+            }
+        };
+
+        recognitionRef.current = recognition;
+        try {
+            recognition.start();
+        } catch (e) { }
+    };
+
+    const toggleSpeechLanguage = () => {
+        const nextLang = speechLang === "bn-BD" ? "en-US" : "bn-BD";
+        setSpeechLang(nextLang);
+        const activeName = username.trim() !== "" ? username.trim() : "Participant";
+        startLiveVoiceTranscription(activeName, nextLang);
+    };
+
+    let connectToSocketServer = (activeSpeakerName) => {
         socketRef.current = io.connect(server_url, { secure: false });
         socketRef.current.on('signal', gotMessageFromServer);
 
         socketRef.current.on('connect', () => {
-            socketRef.current.emit('join-call', window.location.href);
+            const pathParts = window.location.pathname.split("/").filter(Boolean);
+            const normalizedRoom = pathParts[pathParts.length - 1] || "default-room";
+
+            socketRef.current.emit('join-call', normalizedRoom);
             socketIdRef.current = socketRef.current.id;
 
-            socketRef.current.on('chat-message', addMessage);
+            // সকেট কানেক্ট হওয়ার পর ভয়েস রেকর্ডিং চালু
+            startLiveVoiceTranscription(activeSpeakerName, speechLang);
+
+            // ইন-কল চ্যাট মেসেজ এলে তা চ্যাটবক্স ও ডায়ালগ লিস্ট উভয় জায়গায় যোগ করা
+            socketRef.current.on('chat-message', (data, sender, socketIdSender) => {
+                addMessage(data, sender, socketIdSender);
+                appendDialogueEntry(sender, data);
+            });
+
+            // অপোনেন্টের বলা কথা রিসিভ করা
+            socketRef.current.on('voice-transcript', (spokenText, speakerName, senderSocketId) => {
+                if (senderSocketId && senderSocketId === socketIdRef.current) return;
+
+                appendDialogueEntry(speakerName, spokenText);
+                setLiveCaption(`${speakerName}: ${spokenText}`);
+            });
 
             socketRef.current.on('user-left', (id) => {
                 setVideos((videos) => videos.filter((v) => v.socketId !== id));
+                videoRef.current = videoRef.current.filter((v) => v.socketId !== id);
             });
 
             socketRef.current.on('user-joined', (id, clients) => {
                 clients.forEach((socketListId) => {
-                    connections[socketListId] = new RTCPeerConnection(peerConfigConnections);
+                    if (socketListId === socketIdRef.current) return;
 
-                    connections[socketListId].onicecandidate = function (event) {
-                        if (event.candidate != null) {
-                            socketRef.current.emit('signal', socketListId, JSON.stringify({ 'ice': event.candidate }));
-                        }
-                    };
+                    if (!connections[socketListId]) {
+                        connections[socketListId] = new RTCPeerConnection(peerConfigConnections);
 
-                    connections[socketListId].onaddstream = (event) => {
-                        let videoExists = videoRef.current.find(v => v.socketId === socketListId);
+                        connections[socketListId].onicecandidate = function (event) {
+                            if (event.candidate != null) {
+                                socketRef.current.emit('signal', socketListId, JSON.stringify({ 'ice': event.candidate }));
+                            }
+                        };
 
-                        if (videoExists) {
-                            setVideos(videos => {
-                                const updatedVideos = videos.map(v =>
-                                    v.socketId === socketListId ? { ...v, stream: event.stream } : v
-                                );
-                                videoRef.current = updatedVideos;
-                                return updatedVideos;
-                            });
+                        connections[socketListId].ontrack = (event) => {
+                            const remoteStream = event.streams[0];
+                            if (!remoteStream) return;
+
+                            let videoExists = videoRef.current.find(v => v.socketId === socketListId);
+
+                            if (videoExists) {
+                                setVideos(videos => {
+                                    const updatedVideos = videos.map(v =>
+                                        v.socketId === socketListId ? { ...v, stream: remoteStream } : v
+                                    );
+                                    videoRef.current = updatedVideos;
+                                    return updatedVideos;
+                                });
+                            } else {
+                                let newVideo = {
+                                    socketId: socketListId,
+                                    stream: remoteStream,
+                                    autoplay: true,
+                                    playsinline: true
+                                };
+
+                                setVideos(videos => {
+                                    const updatedVideos = [...videos, newVideo];
+                                    videoRef.current = updatedVideos;
+                                    return updatedVideos;
+                                });
+                            }
+                        };
+
+                        const activeOutgoingStream = xrayStreamRef.current || window.localStream;
+                        if (activeOutgoingStream) {
+                            attachStreamTracks(connections[socketListId], activeOutgoingStream);
                         } else {
-                            let newVideo = {
-                                socketId: socketListId,
-                                stream: event.stream,
-                                autoplay: true,
-                                playsinline: true
-                            };
-
-                            setVideos(videos => {
-                                const updatedVideos = [...videos, newVideo];
-                                videoRef.current = updatedVideos;
-                                return updatedVideos;
-                            });
+                            let blackSilence = (...args) => new MediaStream([black(...args), silence()]);
+                            window.localStream = blackSilence();
+                            attachStreamTracks(connections[socketListId], window.localStream);
                         }
-                    };
-
-                    // X-Ray চালু থাকলে কম্বাইন্ড স্ট্রিম পাঠাবে, নাহলে সাধারণ ক্যামেরা স্ট্রিম
-                    const activeOutgoingStream = xrayStreamRef.current || window.localStream;
-
-                    if (activeOutgoingStream !== undefined && activeOutgoingStream !== null) {
-                        connections[socketListId].addStream(activeOutgoingStream);
-                    } else {
-                        let blackSilence = (...args) => new MediaStream([black(...args), silence()]);
-                        window.localStream = blackSilence();
-                        connections[socketListId].addStream(window.localStream);
                     }
                 });
 
@@ -292,9 +447,7 @@ export default function VideoMeetComponent() {
                     const activeOutgoingStream = xrayStreamRef.current || window.localStream;
                     for (let id2 in connections) {
                         if (id2 === socketIdRef.current) continue;
-                        try {
-                            connections[id2].addStream(activeOutgoingStream);
-                        } catch (e) { }
+                        attachStreamTracks(connections[id2], activeOutgoingStream);
 
                         connections[id2].createOffer().then((description) => {
                             connections[id2].setLocalDescription(description)
@@ -348,7 +501,6 @@ export default function VideoMeetComponent() {
         setScreen(!screen);
     };
 
-    // সংযুক্ত সব অপোনেন্টের ভিডিও ট্র্যাক সাথে সাথে আপডেট করার ফাংশন
     const broadcastVideoTrackToPeers = (newTrack) => {
         if (!newTrack) return;
         for (let id in connections) {
@@ -361,14 +513,12 @@ export default function VideoMeetComponent() {
         }
     };
 
-    // AI X-Ray স্ট্রিম রেডি হলে সেভ করা এবং সব অপোনেন্টের কাছে পাঠানো
     const handleXRayStreamReady = (combinedStream) => {
         xrayStreamRef.current = combinedStream;
         const xrayVideoTrack = combinedStream.getVideoTracks()[0];
         broadcastVideoTrackToPeers(xrayVideoTrack);
     };
 
-    // AI X-Ray বাটন টগল
     const toggleXRay = () => {
         if (xrayActive) {
             setXrayActive(false);
@@ -384,6 +534,12 @@ export default function VideoMeetComponent() {
 
     let handleEndCall = () => {
         try {
+            if (recognitionRef.current) {
+                const rec = recognitionRef.current;
+                recognitionRef.current = null;
+                rec.stop();
+            }
+
             const endTime = new Date();
             const startTime = meetingStartTime || new Date();
             const durationMinutes = Math.round((endTime - startTime) / (1000 * 60));
@@ -392,20 +548,44 @@ export default function VideoMeetComponent() {
             const pathParts = window.location.pathname.split("/").filter(Boolean);
             const roomCode = pathParts[pathParts.length - 1] || "Meeting-Room";
 
+            const myName = username.trim() !== "" ? username.trim() : "Host";
+
+            // ১. শেষ মুহূর্তের অসম্পূর্ণ ভয়েস ক্যাপশন থাকলে তা সেভ করা
+            if (latestInterimSpeechRef.current.text) {
+                appendDialogueEntry(
+                    latestInterimSpeechRef.current.speaker || myName,
+                    latestInterimSpeechRef.current.text
+                );
+                latestInterimSpeechRef.current = { speaker: "", text: "" };
+            }
+
+            // ২. যদি কোনো চ্যাট মেসেজ থাকে যা ডায়ালগে যোগ হয়নি, তাও নিশ্চিত করা
+            messages.forEach((m) => {
+                if (m && m.data) {
+                    appendDialogueEntry(m.sender || myName, m.data);
+                }
+            });
+
+            const finalDialogues = spokenDialoguesRef.current;
+            const senderNames = finalDialogues.map(m => m.sender).filter(Boolean);
+            const uniqueParticipants = Array.from(new Set([myName, ...senderNames]));
+
             const newMeetingRecord = {
-                id: `meeting-${Date.now()}`,
+                id: `meeting-${roomCode}-${Date.now()}`,
                 meetingCode: roomCode,
                 date: startTime.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
                 startTime: startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                 endTime: endTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                 duration: formattedDuration,
-                currentUser: username || "User",
-                dialogues: messages
+                currentUser: myName,
+                participants: uniqueParticipants,
+                dialogues: finalDialogues
             };
 
             const existingHistory = JSON.parse(localStorage.getItem("meeting_history") || "[]");
-            existingHistory.unshift(newMeetingRecord);
-            localStorage.setItem("meeting_history", JSON.stringify(existingHistory));
+            const filteredHistory = existingHistory.filter(item => item.meetingCode !== roomCode);
+            filteredHistory.unshift(newMeetingRecord);
+            localStorage.setItem("meeting_history", JSON.stringify(filteredHistory));
 
             if (localVideoref.current && localVideoref.current.srcObject) {
                 let tracks = localVideoref.current.srcObject.getTracks();
@@ -428,19 +608,26 @@ export default function VideoMeetComponent() {
     };
 
     let sendMessage = () => {
-        if (socketRef.current && message.trim() !== "") {
-            socketRef.current.emit('chat-message', message, username);
+        if (message.trim() !== "") {
+            const activeName = username.trim() !== "" ? username.trim() : "Guest";
+            if (socketRef.current && socketRef.current.connected) {
+                socketRef.current.emit('chat-message', message, activeName);
+            } else {
+                addMessage(message, activeName, socketIdRef.current);
+                appendDialogueEntry(activeName, message);
+            }
             setMessage("");
         }
     };
 
-    let getMedia = () => {
+    let getMedia = (activeSpeakerName) => {
         setVideo(videoAvailable);
         setAudio(audioAvailable);
-        connectToSocketServer();
+        connectToSocketServer(activeSpeakerName);
     };
 
     let connect = () => {
+        const activeName = username.trim() !== "" ? username.trim() : "Participant";
         setAskForUsername(false);
         setMeetingStartTime(new Date());
 
@@ -450,7 +637,7 @@ export default function VideoMeetComponent() {
             }
         }, 150);
 
-        getMedia();
+        getMedia(activeName);
     };
 
     const isCallerMainStage = videos.length === 0 || xrayActive;
@@ -479,20 +666,20 @@ export default function VideoMeetComponent() {
                     }}>
                         <h2 style={{ marginBottom: "20px", fontWeight: "700" }}>Enter into Lobby</h2>
                         <div style={{ width: "100%", height: "240px", borderRadius: "16px", overflow: "hidden", marginBottom: "20px", background: "#000" }}>
-                            <video 
-                                ref={localVideoref} 
-                                autoPlay 
-                                muted 
-                                playsInline 
+                            <video
+                                ref={localVideoref}
+                                autoPlay
+                                muted
+                                playsInline
                                 style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }}
                             />
                         </div>
-                        <TextField 
-                            fullWidth 
-                            label="Username" 
-                            value={username} 
-                            onChange={e => setUsername(e.target.value)} 
-                            variant="outlined" 
+                        <TextField
+                            fullWidth
+                            label="Username"
+                            value={username}
+                            onChange={e => setUsername(e.target.value)}
+                            variant="outlined"
                             sx={{
                                 mb: 2,
                                 input: { color: 'white' },
@@ -504,9 +691,9 @@ export default function VideoMeetComponent() {
                                 }
                             }}
                         />
-                        <Button 
-                            fullWidth 
-                            variant="contained" 
+                        <Button
+                            fullWidth
+                            variant="contained"
                             onClick={connect}
                             sx={{
                                 bgcolor: "#FF9839",
@@ -524,6 +711,65 @@ export default function VideoMeetComponent() {
                 </div>
             ) : (
                 <div className={styles.meetVideoContainer}>
+                    {/* লাইভ ভয়েস ও ডায়ালগ কাউন্টার ব্যানার */}
+                    <div style={{
+                        position: 'absolute',
+                        top: '20px',
+                        left: '24px',
+                        zIndex: 40,
+                        background: 'rgba(9, 13, 26, 0.88)',
+                        backdropFilter: 'blur(12px)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        borderRadius: '12px',
+                        padding: '8px 14px',
+                        maxWidth: '580px',
+                        color: '#e2e8f0',
+                        fontSize: '13px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px'
+                    }}>
+                        <span style={{
+                            width: '10px',
+                            height: '10px',
+                            borderRadius: '50%',
+                            backgroundColor: isVoiceListening ? '#22c55e' : '#f59e0b',
+                            display: 'inline-block',
+                            flexShrink: 0
+                        }} />
+                        <span style={{ flex: 1 }}>
+                            {liveCaption
+                                ? liveCaption
+                                : (isVoiceListening ? "Voice Recorder Active — কথা বলুন বা চ্যাট করুন..." : "Starting Voice Recorder...")}
+                        </span>
+                        <span style={{
+                            background: 'rgba(34, 197, 94, 0.18)',
+                            color: '#4ade80',
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap'
+                        }}>
+                            Saved: {spokenDialogues.length}
+                        </span>
+                        <Button
+                            size="small"
+                            onClick={toggleSpeechLanguage}
+                            sx={{
+                                minWidth: 'auto',
+                                px: 1,
+                                py: 0.2,
+                                fontSize: '11px',
+                                color: '#38bdf8',
+                                border: '1px solid rgba(56,189,248,0.4)',
+                                textTransform: 'none'
+                            }}
+                        >
+                            {speechLang === "bn-BD" ? "বাংলা" : "EN"}
+                        </Button>
+                    </div>
+
                     {/* অপোনেন্টের ভিডিও */}
                     {videos.length > 0 && (
                         <div
@@ -547,7 +793,12 @@ export default function VideoMeetComponent() {
                                     <video
                                         data-socket={v.socketId}
                                         ref={ref => {
-                                            if (ref && v.stream) ref.srcObject = v.stream;
+                                            if (ref && v.stream && ref.srcObject !== v.stream) {
+                                                ref.srcObject = v.stream;
+                                                ref.onloadedmetadata = () => {
+                                                    ref.play().catch(e => console.error("Remote video play error:", e));
+                                                };
+                                            }
                                         }}
                                         autoPlay
                                         playsInline
@@ -590,7 +841,6 @@ export default function VideoMeetComponent() {
                             }}
                         />
 
-                        {/* AI X-Ray Mirror 3D Overlay */}
                         <XRayOverlay
                             isActive={xrayActive}
                             mode={xrayMode}
@@ -653,12 +903,12 @@ export default function VideoMeetComponent() {
                                 </div>
 
                                 <div className={styles.chattingArea}>
-                                    <TextField 
+                                    <TextField
                                         fullWidth
                                         size="small"
                                         placeholder="Enter your chat..."
-                                        value={message} 
-                                        onChange={handleMessage} 
+                                        value={message}
+                                        onChange={handleMessage}
                                         onKeyDown={(e) => { if (e.key === 'Enter') sendMessage(); }}
                                         sx={{
                                             input: { color: 'white', fontSize: "0.9rem" },
