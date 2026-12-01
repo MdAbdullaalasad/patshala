@@ -63,15 +63,16 @@ export default function VideoMeetComponent() {
     let [message, setMessage] = useState("");
     let [newMessages, setNewMessages] = useState(0);
 
-    // লাইভ ভয়েস ট্রান্সক্রিপশন ও ডায়ালগ স্টেট
+    // ডায়ালগ ও অডিও রেকর্ডিং স্টেট (API Key ছাড়া)
     let [spokenDialogues, setSpokenDialogues] = useState([]);
     let [liveCaption, setLiveCaption] = useState("");
-    let [isVoiceListening, setIsVoiceListening] = useState(false);
+    let [isAudioRecording, setIsAudioRecording] = useState(false);
     let [speechLang, setSpeechLang] = useState("bn-BD");
 
     const spokenDialoguesRef = useRef([]);
-    const latestInterimSpeechRef = useRef({ speaker: "", text: "" });
     const recognitionRef = useRef(null);
+    const mediaRecorderRef = useRef(null);
+    const audioChunksRef = useRef([]);
 
     const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
     let [askForUsername, setAskForUsername] = useState(true);
@@ -81,7 +82,7 @@ export default function VideoMeetComponent() {
     const videoRef = useRef([]);
     let [videos, setVideos] = useState([]);
 
-    // ডায়ালগ যোগ করার সেন্ট্রাল ফাংশন (ভয়েস + চ্যাট উভয়ই সেভ হবে)
+    // ডায়ালগ সেভ করার সেন্ট্রাল ফাংশন
     const appendDialogueEntry = (speaker, text) => {
         const clean = (text || "").trim();
         if (!clean) return;
@@ -92,6 +93,7 @@ export default function VideoMeetComponent() {
         const updated = [...spokenDialoguesRef.current, { sender: speaker, data: clean }];
         spokenDialoguesRef.current = updated;
         setSpokenDialogues(updated);
+        setLiveCaption(`${speaker}: ${clean}`);
     };
 
     useEffect(() => {
@@ -101,6 +103,9 @@ export default function VideoMeetComponent() {
                 const rec = recognitionRef.current;
                 recognitionRef.current = null;
                 try { rec.stop(); } catch (e) { }
+            }
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+                try { mediaRecorderRef.current.stop(); } catch (e) { }
             }
         };
     }, []);
@@ -155,6 +160,34 @@ export default function VideoMeetComponent() {
             setScreenAvailable(true);
         } else {
             setScreenAvailable(false);
+        }
+    };
+
+    // সরাসরি মাইক্রোফোনের ভয়েস অডিও রেকর্ড শুরু করা (API Key ছাড়া ১০০% কাজ করে)
+    const startDirectAudioRecording = () => {
+        try {
+            if (!window.localStream) return;
+            const audioTracks = window.localStream.getAudioTracks();
+            if (!audioTracks || audioTracks.length === 0) return;
+
+            const audioOnlyStream = new MediaStream(audioTracks);
+            const recorder = new MediaRecorder(audioOnlyStream);
+            audioChunksRef.current = [];
+
+            recorder.ondataavailable = (event) => {
+                if (event.data && event.data.size > 0) {
+                    audioChunksRef.current.push(event.data);
+                }
+            };
+
+            recorder.onstart = () => {
+                setIsAudioRecording(true);
+            };
+
+            recorder.start(1000);
+            mediaRecorderRef.current = recorder;
+        } catch (err) {
+            console.error("Audio recording error:", err);
         }
     };
 
@@ -264,13 +297,10 @@ export default function VideoMeetComponent() {
         }
     };
 
-    // ভয়েস রিকগনিশন শুরু করার ফাংশন
+    // ব্রাউজার স্পিচ-টু-টেক্সট (যদি ব্রাউজারে সাপোর্ট করে তবে অটো ধরবে)
     const startLiveVoiceTranscription = (speakerName, langCode = "bn-BD") => {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            setLiveCaption("Chrome বা Edge ব্রাউজার ব্যবহার করুন অথবা ইন-কল চ্যাটে লিখুন।");
-            return;
-        }
+        if (!SpeechRecognition) return;
 
         if (recognitionRef.current) {
             try { recognitionRef.current.stop(); } catch (e) { }
@@ -282,71 +312,36 @@ export default function VideoMeetComponent() {
         recognition.interimResults = true;
         recognition.lang = langCode;
 
-        recognition.onstart = () => {
-            setIsVoiceListening(true);
-        };
-
         recognition.onresult = (event) => {
-            let interimText = "";
             for (let i = event.resultIndex; i < event.results.length; i++) {
                 const transcript = event.results[i][0].transcript;
                 if (event.results[i].isFinal) {
                     const cleanText = transcript.trim();
                     if (cleanText) {
-                        latestInterimSpeechRef.current = { speaker: "", text: "" };
-                        setLiveCaption(`${speakerName}: ${cleanText}`);
-
-                        // ১. সাথে সাথে নিজের ডায়ালগে যোগ করা
                         appendDialogueEntry(speakerName, cleanText);
-
-                        // ২. অপোনেন্টের কাছেও পাঠানো
                         if (socketRef.current && socketRef.current.connected) {
                             socketRef.current.emit('voice-transcript', cleanText, speakerName);
                         }
                     }
-                } else {
-                    interimText += transcript;
                 }
-            }
-            if (interimText.trim()) {
-                latestInterimSpeechRef.current = { speaker: speakerName, text: interimText.trim() };
-                setLiveCaption(`${speakerName} (বলছেন...): ${interimText.trim()}`);
             }
         };
 
         recognition.onerror = (event) => {
-            if (event.error === 'not-allowed') {
-                setLiveCaption("মাইক্রোফোন ব্লক করা আছে! চ্যাটবক্সে লিখলেও ডায়ালগ সেভ হবে।");
-                setIsVoiceListening(false);
-            } else if (event.error === 'network') {
-                setLiveCaption("ব্রাউজার স্পিচ নেটওয়ার্ক এরর — চ্যাটবক্সে লিখলে ডায়ালগ সেভ হবে।");
-            } else if (event.error === 'language-not-supported' && langCode === 'bn-BD') {
+            if (event.error === 'language-not-supported' && langCode === 'bn-BD') {
                 setSpeechLang("en-US");
                 startLiveVoiceTranscription(speakerName, "en-US");
             }
         };
 
         recognition.onend = () => {
-            // থেমে যাওয়ার আগে কোনো অসম্পূর্ণ বাক্য থাকলে তা সেভ করে নেওয়া
-            if (latestInterimSpeechRef.current.text) {
-                appendDialogueEntry(
-                    latestInterimSpeechRef.current.speaker || speakerName,
-                    latestInterimSpeechRef.current.text
-                );
-                latestInterimSpeechRef.current = { speaker: "", text: "" };
-            }
-
             if (recognitionRef.current === recognition) {
-                try {
-                    recognition.start();
-                } catch (e) { }
+                try { recognition.start(); } catch (e) { }
             }
         };
 
         recognitionRef.current = recognition;
-        try {
-            recognition.start();
-        } catch (e) { }
+        try { recognition.start(); } catch (e) { }
     };
 
     const toggleSpeechLanguage = () => {
@@ -367,21 +362,17 @@ export default function VideoMeetComponent() {
             socketRef.current.emit('join-call', normalizedRoom);
             socketIdRef.current = socketRef.current.id;
 
-            // সকেট কানেক্ট হওয়ার পর ভয়েস রেকর্ডিং চালু
-            startLiveVoiceTranscription(activeSpeakerName, speechLang);
-
-            // ইন-কল চ্যাট মেসেজ এলে তা চ্যাটবক্স ও ডায়ালগ লিস্ট উভয় জায়গায় যোগ করা
+            // রিসিভ করা চ্যাট মেসেজ সরাসরি ডায়ালগ লিস্টে যোগ করা
             socketRef.current.on('chat-message', (data, sender, socketIdSender) => {
+                if (socketIdSender === socketIdRef.current) return; // নিজের পাঠানোটা আগেই সেভ হয়েছে
                 addMessage(data, sender, socketIdSender);
                 appendDialogueEntry(sender, data);
             });
 
-            // অপোনেন্টের বলা কথা রিসিভ করা
+            // অপোনেন্টের ভয়েস ট্রান্সক্রিপ্ট রিসিভ করা
             socketRef.current.on('voice-transcript', (spokenText, speakerName, senderSocketId) => {
                 if (senderSocketId && senderSocketId === socketIdRef.current) return;
-
                 appendDialogueEntry(speakerName, spokenText);
-                setLiveCaption(`${speakerName}: ${spokenText}`);
             });
 
             socketRef.current.on('user-left', (id) => {
@@ -532,14 +523,9 @@ export default function VideoMeetComponent() {
         }
     };
 
-    let handleEndCall = () => {
+    // অডিও ব্লবকে Base64 DataURL-এ রূপান্তর করে সেভ করা
+    const saveRecordAndRedirect = (audioDataUrl = "") => {
         try {
-            if (recognitionRef.current) {
-                const rec = recognitionRef.current;
-                recognitionRef.current = null;
-                rec.stop();
-            }
-
             const endTime = new Date();
             const startTime = meetingStartTime || new Date();
             const durationMinutes = Math.round((endTime - startTime) / (1000 * 60));
@@ -549,23 +535,6 @@ export default function VideoMeetComponent() {
             const roomCode = pathParts[pathParts.length - 1] || "Meeting-Room";
 
             const myName = username.trim() !== "" ? username.trim() : "Host";
-
-            // ১. শেষ মুহূর্তের অসম্পূর্ণ ভয়েস ক্যাপশন থাকলে তা সেভ করা
-            if (latestInterimSpeechRef.current.text) {
-                appendDialogueEntry(
-                    latestInterimSpeechRef.current.speaker || myName,
-                    latestInterimSpeechRef.current.text
-                );
-                latestInterimSpeechRef.current = { speaker: "", text: "" };
-            }
-
-            // ২. যদি কোনো চ্যাট মেসেজ থাকে যা ডায়ালগে যোগ হয়নি, তাও নিশ্চিত করা
-            messages.forEach((m) => {
-                if (m && m.data) {
-                    appendDialogueEntry(m.sender || myName, m.data);
-                }
-            });
-
             const finalDialogues = spokenDialoguesRef.current;
             const senderNames = finalDialogues.map(m => m.sender).filter(Boolean);
             const uniqueParticipants = Array.from(new Set([myName, ...senderNames]));
@@ -579,7 +548,8 @@ export default function VideoMeetComponent() {
                 duration: formattedDuration,
                 currentUser: myName,
                 participants: uniqueParticipants,
-                dialogues: finalDialogues
+                dialogues: finalDialogues,
+                audioRecording: audioDataUrl
             };
 
             const existingHistory = JSON.parse(localStorage.getItem("meeting_history") || "[]");
@@ -598,6 +568,35 @@ export default function VideoMeetComponent() {
         window.location.href = "/history";
     };
 
+    let handleEndCall = () => {
+        if (recognitionRef.current) {
+            const rec = recognitionRef.current;
+            recognitionRef.current = null;
+            try { rec.stop(); } catch (e) { }
+        }
+
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+            const recorder = mediaRecorderRef.current;
+            recorder.onstop = () => {
+                const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+                // ছোট অডিও হলে (৫ মেগাবাইটের নিচে) localStorage-এ সেভ করবে
+                if (audioBlob.size > 0 && audioBlob.size < 4500000) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => saveRecordAndRedirect(reader.result);
+                    reader.readAsDataURL(audioBlob);
+                } else {
+                    saveRecordAndRedirect("");
+                }
+            };
+            try {
+                recorder.stop();
+                return;
+            } catch (e) { }
+        }
+
+        saveRecordAndRedirect("");
+    };
+
     let handleMessage = (e) => setMessage(e.target.value);
 
     const addMessage = (data, sender, socketIdSender) => {
@@ -607,15 +606,21 @@ export default function VideoMeetComponent() {
         }
     };
 
+    // Send চাপার সাথে সাথেই সকেট ছাড়াই লোকাল স্টেট + ডায়ালগ লিস্টে সেভ হবে!
     let sendMessage = () => {
         if (message.trim() !== "") {
-            const activeName = username.trim() !== "" ? username.trim() : "Guest";
+            const cleanMsg = message.trim();
+            const activeName = username.trim() !== "" ? username.trim() : "Host";
+
+            // ১. সাথে সাথে নিজের স্ক্রিনে ও ডায়ালগ লিস্টে সেভ করা
+            addMessage(cleanMsg, activeName, socketIdRef.current);
+            appendDialogueEntry(activeName, cleanMsg);
+
+            // ২. অপোনেন্টের কাছে পাঠানো
             if (socketRef.current && socketRef.current.connected) {
-                socketRef.current.emit('chat-message', message, activeName);
-            } else {
-                addMessage(message, activeName, socketIdRef.current);
-                appendDialogueEntry(activeName, message);
+                socketRef.current.emit('chat-message', cleanMsg, activeName);
             }
+
             setMessage("");
         }
     };
@@ -623,6 +628,8 @@ export default function VideoMeetComponent() {
     let getMedia = (activeSpeakerName) => {
         setVideo(videoAvailable);
         setAudio(audioAvailable);
+        startDirectAudioRecording();
+        startLiveVoiceTranscription(activeSpeakerName, speechLang);
         connectToSocketServer(activeSpeakerName);
     };
 
@@ -711,7 +718,7 @@ export default function VideoMeetComponent() {
                 </div>
             ) : (
                 <div className={styles.meetVideoContainer}>
-                    {/* লাইভ ভয়েস ও ডায়ালগ কাউন্টার ব্যানার */}
+                    {/* লাইভ ভয়েস রেকর্ডিং ও ডায়ালগ কাউন্টার ব্যানার */}
                     <div style={{
                         position: 'absolute',
                         top: '20px',
@@ -722,7 +729,7 @@ export default function VideoMeetComponent() {
                         border: '1px solid rgba(56, 189, 248, 0.45)',
                         borderRadius: '12px',
                         padding: '8px 14px',
-                        maxWidth: '580px',
+                        maxWidth: '600px',
                         color: '#e2e8f0',
                         fontSize: '13px',
                         display: 'flex',
@@ -733,14 +740,14 @@ export default function VideoMeetComponent() {
                             width: '10px',
                             height: '10px',
                             borderRadius: '50%',
-                            backgroundColor: isVoiceListening ? '#22c55e' : '#f59e0b',
+                            backgroundColor: isAudioRecording ? '#22c55e' : '#f59e0b',
                             display: 'inline-block',
                             flexShrink: 0
                         }} />
                         <span style={{ flex: 1 }}>
                             {liveCaption
                                 ? liveCaption
-                                : (isVoiceListening ? "Voice Recorder Active — কথা বলুন বা চ্যাট করুন..." : "Starting Voice Recorder...")}
+                                : (isAudioRecording ? "Audio Recording ON • চ্যাটবক্সে মূল পয়েন্ট লিখুন..." : "Connecting Audio...")}
                         </span>
                         <span style={{
                             background: 'rgba(34, 197, 94, 0.18)',
@@ -889,7 +896,7 @@ export default function VideoMeetComponent() {
                         <div className={styles.chatRoom}>
                             <div className={styles.chatContainer}>
                                 <div className={styles.chatHeader}>
-                                    <h2>In-Call Messages</h2>
+                                    <h2>Dialogue & Notes</h2>
                                 </div>
                                 <div className={styles.chattingDisplay}>
                                     {messages.length !== 0 ? messages.map((item, index) => (
@@ -898,7 +905,7 @@ export default function VideoMeetComponent() {
                                             <p className={styles.messageText}>{item.data}</p>
                                         </div>
                                     )) : (
-                                        <p className={styles.noMessages}>No messages yet.</p>
+                                        <p className={styles.noMessages}>এখানে যা লিখবেন তা ডায়ালগ ও PDF সারসংক্ষেপে সেভ হবে।</p>
                                     )}
                                 </div>
 
@@ -906,7 +913,7 @@ export default function VideoMeetComponent() {
                                     <TextField
                                         fullWidth
                                         size="small"
-                                        placeholder="Enter your chat..."
+                                        placeholder="কথোপকথনের পয়েন্ট লিখুন..."
                                         value={message}
                                         onChange={handleMessage}
                                         onKeyDown={(e) => { if (e.key === 'Enter') sendMessage(); }}

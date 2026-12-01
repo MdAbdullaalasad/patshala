@@ -25,6 +25,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import VideoCallIcon from '@mui/icons-material/VideoCall';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import PeopleIcon from '@mui/icons-material/People';
+import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import { AuthContext } from '../contexts/AuthContext';
 import "../App.css";
 
@@ -69,7 +70,7 @@ export default function History() {
         loadHistory();
     }, [getHistoryOfUser]);
 
-    // অংশগ্রহণকারীদের নাম বের করার হেল্পার ফাংশন
+    // অংশগ্রহণকারীদের আসল নাম বের করার হেল্পার ফাংশন
     const getParticipants = (meeting) => {
         if (meeting.participants && meeting.participants.length > 0) {
             return meeting.participants;
@@ -88,7 +89,7 @@ export default function History() {
 
         const dialogues = meeting.dialogues || [];
         if (dialogues.length === 0) {
-            return `${participantText}-এর মধ্যে "${meeting.meetingCode}" রুমে (${meeting.duration || "Completed"}) ভিডিও কল সম্পন্ন হয়েছে। এই সেশনে কোনো লিখিত ডায়ালগ রেকর্ড করা হয়নি।`;
+            return `${participantText}-এর মধ্যে "${meeting.meetingCode}" রুমে (${meeting.duration || "Completed"}) ভিডিও কল সম্পন্ন হয়েছে। এই সেশনে কোনো লিখিত ডায়ালগ রেকর্ড করা হয়নি${meeting.audioRecording ? ", তবে ভয়েস অডিও রেকর্ড সংরক্ষিত আছে" : ""}।`;
         }
 
         const firstTopic = dialogues[0]?.data?.slice(0, 80) || "";
@@ -146,7 +147,7 @@ export default function History() {
                     </div>
                 `;
             }).join("")
-            : `<p class="empty-note">এই মিটিং সেশনে কোনো কথোপকথন বা মেসেজ রেকর্ড করা হয়নি।</p>`;
+            : `<p class="empty-note">এই মিটিং সেশনে কোনো লিখিত কথোপকথন বা মেসেজ রেকর্ড করা হয়নি।</p>`;
 
         const printWindow = window.open("", "_blank", "width=900,height=700");
         if (!printWindow) {
@@ -358,7 +359,7 @@ export default function History() {
                     Meeting Summaries & Dialogues
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#94a3b8', mb: 3 }}>
-                    প্রতিটি কলে অংশগ্রহণকারীদের আসল নাম অনুযায়ী কথোপকথনের সারসংক্ষেপ ও ডায়ালগ দেখুন এবং PDF আকারে ডাউনলোড করুন।
+                    প্রতিটি কলে অংশগ্রহণকারীদের আসল নাম অনুযায়ী কথোপকথনের সারসংক্ষেপ, ভয়েস রেকর্ডিং ও ডায়ালগ দেখুন এবং PDF আকারে ডাউনলোড করুন।
                 </Typography>
 
                 {historyList.length === 0 ? (
@@ -367,7 +368,7 @@ export default function History() {
                             No recorded meeting sessions found
                         </Typography>
                         <Typography variant="body2" sx={{ color: '#64748b', mb: 3 }}>
-                            এখনো কোনো মিটিং রেকর্ড নেই। নতুন ভিডিও কল শুরু করে চ্যাট করলে তা এখানে ডায়ালগ ও PDF সামারি আকারে সেভ হবে।
+                            এখনো কোনো মিটিং রেকর্ড নেই। নতুন ভিডিও কল শুরু করলে তা এখানে ডায়ালগ, ভয়েস অডিও ও PDF সামারি আকারে সেভ হবে।
                         </Typography>
                         <Button
                             variant="contained"
@@ -423,6 +424,14 @@ export default function History() {
                                                             size="small"
                                                             sx={{ bgcolor: 'rgba(255,255,255,0.05)', color: '#cbd5e1' }}
                                                         />
+                                                        {item.audioRecording && (
+                                                            <Chip
+                                                                icon={<GraphicEqIcon sx={{ color: '#4ade80 !important', fontSize: 16 }} />}
+                                                                label="Voice Recorded"
+                                                                size="small"
+                                                                sx={{ bgcolor: 'rgba(34, 197, 94, 0.14)', color: '#4ade80', fontWeight: 600 }}
+                                                            />
+                                                        )}
                                                     </Box>
                                                 </Box>
 
@@ -478,6 +487,16 @@ export default function History() {
 
                                             <Divider sx={{ my: 2, borderColor: 'rgba(255,255,255,0.08)' }} />
 
+                                            {/* রেকর্ড হওয়া আসল ভয়েস অডিও প্লেয়ার */}
+                                            {item.audioRecording && (
+                                                <Box sx={{ mb: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.25)' }}>
+                                                    <Typography variant="caption" sx={{ color: '#4ade80', fontWeight: 700, display: 'block', mb: 0.8 }}>
+                                                        Recorded Voice Audio (কথোপকথনের আসল ভয়েস রেকর্ড):
+                                                    </Typography>
+                                                    <audio controls src={item.audioRecording} style={{ width: '100%', height: '36px' }} />
+                                                </Box>
+                                            )}
+
                                             {/* সংক্ষিপ্ত সারসংক্ষেপ বক্স */}
                                             <Box sx={{ bgcolor: 'rgba(14, 113, 235, 0.1)', borderLeft: '3px solid #38bdf8', p: 1.5, borderRadius: 1.5, mb: 2 }}>
                                                 <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 700, display: 'block', mb: 0.5 }}>
@@ -531,6 +550,15 @@ export default function History() {
                     Dialogue Transcript — {selectedMeeting?.meetingCode}
                 </DialogTitle>
                 <DialogContent sx={{ mt: 2, maxHeight: '60vh', overflowY: 'auto' }}>
+                    {selectedMeeting?.audioRecording && (
+                        <Box sx={{ mb: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.25)' }}>
+                            <Typography variant="caption" sx={{ color: '#4ade80', fontWeight: 700, display: 'block', mb: 0.8 }}>
+                                Recorded Voice Audio:
+                            </Typography>
+                            <audio controls src={selectedMeeting.audioRecording} style={{ width: '100%', height: '36px' }} />
+                        </Box>
+                    )}
+
                     {selectedMeeting && (
                         <Box sx={{ bgcolor: 'rgba(56, 189, 248, 0.1)', p: 1.5, borderRadius: 2, mb: 2, borderLeft: '4px solid #38bdf8' }}>
                             <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 700 }}>
@@ -600,7 +628,7 @@ export default function History() {
                         Are you sure you want to delete the meeting room <strong>"{meetingToDelete?.meetingCode || meetingToDelete}"</strong>?
                     </Typography>
                     <Typography variant="body2" sx={{ color: '#94a3b8', mt: 1 }}>
-                        This will permanently erase all dialogue logs, timestamps, participant records, and PDF summaries for this call.
+                        This will permanently erase all dialogue logs, audio recordings, timestamps, participant records, and PDF summaries for this call.
                     </Typography>
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
