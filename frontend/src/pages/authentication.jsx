@@ -17,7 +17,7 @@ import DialogActions from '@mui/material/DialogActions';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { AuthContext } from '../contexts/AuthContext';
 import { Snackbar } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
@@ -26,15 +26,28 @@ const defaultTheme = createTheme();
 
 export default function Authentication() {
     const navigate = useNavigate();
+    const location = useLocation();
+
     const [username, setUsername] = React.useState("");
     const [password, setPassword] = React.useState("");
     const [name, setName] = React.useState("");
     const [error, setError] = React.useState("");
     const [message, setMessage] = React.useState("");
 
-    // 0 -> Sign In, 1 -> Sign Up
-    const [formState, setFormState] = React.useState(0);
+    // URL-এ ?mode=signup থাকলে সরাসরি Sign Up (1), নাহলে Sign In (0) খুলবে
+    const initialMode = new URLSearchParams(location.search).get("mode") === "signup" ? 1 : 0;
+    const [formState, setFormState] = React.useState(initialMode);
     const [open, setOpen] = React.useState(false);
+
+    // URL প্যারামিটার বদলালে ফর্ম মোড আপডেট রাখা
+    React.useEffect(() => {
+        const mode = new URLSearchParams(location.search).get("mode");
+        if (mode === "signup") {
+            setFormState(1);
+        } else if (mode === "signin") {
+            setFormState(0);
+        }
+    }, [location.search]);
 
     // Forgot Password Modal States
     const [openForgotModal, setOpenForgotModal] = React.useState(false);
@@ -111,7 +124,7 @@ export default function Authentication() {
 
             const token = await user.getIdToken();
             localStorage.setItem("token", token);
-            
+
             localStorage.setItem("user", JSON.stringify({
                 name: user.displayName || "Google User",
                 email: user.email || "",
@@ -171,14 +184,14 @@ export default function Authentication() {
                         </Typography>
 
                         <Box sx={{ mb: 2, display: 'flex', gap: 2 }}>
-                            <Button 
-                                variant={formState === 0 ? "contained" : "outlined"} 
+                            <Button
+                                variant={formState === 0 ? "contained" : "outlined"}
                                 onClick={() => handleSwitchForm(0)}
                             >
                                 Sign In
                             </Button>
-                            <Button 
-                                variant={formState === 1 ? "contained" : "outlined"} 
+                            <Button
+                                variant={formState === 1 ? "contained" : "outlined"}
                                 onClick={() => handleSwitchForm(1)}
                             >
                                 Sign Up
