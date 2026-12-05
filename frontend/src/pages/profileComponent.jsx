@@ -22,6 +22,10 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogActions,
     Snackbar,
     Alert
 } from '@mui/material';
@@ -34,8 +38,9 @@ import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { AuthContext } from '../contexts/AuthContext';
 import "../App.css";
 
@@ -52,6 +57,8 @@ function ProfileComponent() {
     const [bio, setBio] = useState("");
     const [profilePic, setProfilePic] = useState("");
     const [meetings, setMeetings] = useState([]);
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [meetingToDelete, setMeetingToDelete] = useState(null);
     const [alertMsg, setAlertMsg] = useState("");
     const [alertOpen, setAlertOpen] = useState(false);
 
@@ -72,6 +79,14 @@ function ProfileComponent() {
     useEffect(() => {
         const fetchHistory = async () => {
             try {
+                const localHistoryRaw = localStorage.getItem("meeting_history");
+                if (localHistoryRaw !== null) {
+                    const localHistory = JSON.parse(localHistoryRaw);
+                    if (Array.isArray(localHistory) && localHistory.length > 0) {
+                        setMeetings(localHistory);
+                        return;
+                    }
+                }
                 if (getHistoryOfUser) {
                     const history = await getHistoryOfUser();
                     if (Array.isArray(history) && history.length > 0) {
@@ -79,25 +94,21 @@ function ProfileComponent() {
                         return;
                     }
                 }
-                const localHistory = JSON.parse(localStorage.getItem("meeting_history") || "[]");
-                if (localHistory.length > 0) {
-                    setMeetings(localHistory);
-                } else {
-                    setMeetings([
-                        { 
-                            meetingCode: "Math-Class-Room", 
-                            date: "Nov 08, 2026", 
-                            startTime: "10:30 AM",
-                            endTime: "11:15 AM",
-                            duration: "45 mins",
-                            currentUser: currentUser.name || "User",
-                            dialogues: [
-                                { sender: currentUser.name || "User", data: "Hello Sir, I have received the lecture notes." },
-                                { sender: "Instructor", data: "Welcome! Today we will discuss trigonometry and calculus concepts." }
-                            ]
-                        }
-                    ]);
-                }
+                setMeetings([
+                    { 
+                        id: "sample-math-class-room",
+                        meetingCode: "Math-Class-Room", 
+                        date: "Nov 08, 2026", 
+                        startTime: "10:30 AM",
+                        endTime: "11:15 AM",
+                        duration: "45 mins",
+                        currentUser: currentUser.name || "User",
+                        dialogues: [
+                            { sender: currentUser.name || "User", data: "Hello Sir, I have received the lecture notes." },
+                            { sender: "Instructor", data: "Welcome! Today we will discuss trigonometry and calculus concepts." }
+                        ]
+                    }
+                ]);
             } catch (err) {
                 console.error("Failed to load meeting history", err);
             }
@@ -137,58 +148,99 @@ function ProfileComponent() {
         setAlertOpen(true);
     };
 
-    // পিডিএফ ডাউনলোড হ্যান্ডলার
-    const downloadMeetingPDF = (meeting) => {
-        const doc = new jsPDF();
+    // ডিলিট কনফার্মেশন মোডাল ওপেন করা
+    const confirmDeleteMeeting = (meeting) => {
+        setMeetingToDelete(meeting);
+        setDeleteModalOpen(true);
+    };
 
-        doc.setFillColor(255, 152, 57);
-        doc.rect(0, 0, 210, 24, 'F');
-        doc.setFontSize(16);
-        doc.setTextColor(255, 255, 255);
-        doc.text("PATSHALA - MEETING SUMMARY & TRANSCRIPT", 14, 16);
+    // মিটিং রেকর্ড ডিলিট করা
+    const handleDeleteMeeting = () => {
+        if (!meetingToDelete) return;
 
-        doc.setFontSize(10);
-        doc.setTextColor(50, 50, 50);
-        doc.text(`Room Code   : ${meeting.meetingCode || meeting}`, 14, 34);
-        doc.text(`Date        : ${meeting.date || "Recent"}`, 14, 42);
-        doc.text(`Time        : ${meeting.startTime || 'N/A'} - ${meeting.endTime || 'N/A'} (${meeting.duration || 'N/A'})`, 14, 50);
-        doc.text(`Participant : ${meeting.currentUser || name || "User"}`, 14, 58);
+        const targetId = meetingToDelete.id;
+        const targetCode = meetingToDelete.meetingCode || meetingToDelete;
 
-        doc.setLineWidth(0.4);
-        doc.setDrawColor(210, 210, 210);
-        doc.line(14, 63, 196, 63);
-
-        const tableBody = (meeting.dialogues && meeting.dialogues.length > 0)
-            ? meeting.dialogues.map((item, idx) => [
-                idx + 1,
-                item.sender || "Participant",
-                item.data || ""
-            ])
-            : [[ "-", "Notice", "No dialogue or chat messages recorded during this meeting session." ]];
-
-        doc.autoTable({
-            startY: 68,
-            head: [['#', 'Speaker', 'Dialogue / Message Note']],
-            body: tableBody,
-            headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold' },
-            alternateRowStyles: { fillColor: [248, 250, 252] },
-            columnStyles: {
-                0: { cellWidth: 12, halign: 'center' },
-                1: { cellWidth: 45, fontStyle: 'bold' },
-                2: { cellWidth: 'auto' }
-            },
-            styles: { fontSize: 9.5, cellPadding: 3.5, overflow: 'linebreak' }
+        const updatedMeetings = meetings.filter((item) => {
+            if (targetId && item?.id) {
+                return item.id !== targetId;
+            }
+            return (item?.meetingCode || item) !== targetCode;
         });
 
-        const totalPages = doc.internal.getNumberOfPages();
-        for (let i = 1; i <= totalPages; i++) {
-            doc.setPage(i);
-            doc.setFontSize(8);
-            doc.setTextColor(140, 140, 140);
-            doc.text(`Page ${i} of ${totalPages} | Patshala Classroom Transcript`, 14, 290);
-        }
+        setMeetings(updatedMeetings);
+        localStorage.setItem("meeting_history", JSON.stringify(updatedMeetings));
+        setDeleteModalOpen(false);
+        setMeetingToDelete(null);
+        showAlert("Meeting record deleted successfully!");
+    };
 
-        doc.save(`${meeting.meetingCode || 'Meeting'}_Transcript.pdf`);
+    // আপডেটেড পিডিএফ ডাউনলোড হ্যান্ডলার
+    const downloadMeetingPDF = (meeting) => {
+        try {
+            const doc = new jsPDF();
+            const rawRoomCode = meeting?.meetingCode || (typeof meeting === "string" ? meeting : "Meeting");
+            const safeRoomCode = String(rawRoomCode).replace(/[^\w\-]/g, "_") || "Meeting";
+
+            doc.setFillColor(255, 152, 57);
+            doc.rect(0, 0, 210, 24, 'F');
+            doc.setFontSize(16);
+            doc.setTextColor(255, 255, 255);
+            doc.text("PATSHALA - MEETING SUMMARY & TRANSCRIPT", 14, 16);
+
+            doc.setFontSize(10);
+            doc.setTextColor(50, 50, 50);
+            doc.text(`Room Code   : ${rawRoomCode}`, 14, 34);
+            doc.text(`Date        : ${meeting?.date || "Recent"}`, 14, 42);
+            doc.text(`Time        : ${meeting?.startTime || 'N/A'} - ${meeting?.endTime || 'N/A'} (${meeting?.duration || 'N/A'})`, 14, 50);
+            doc.text(`Participant : ${meeting?.currentUser || name || "User"}`, 14, 58);
+
+            doc.setLineWidth(0.4);
+            doc.setDrawColor(210, 210, 210);
+            doc.line(14, 63, 196, 63);
+
+            const tableBody = (Array.isArray(meeting?.dialogues) && meeting.dialogues.length > 0)
+                ? meeting.dialogues.map((item, idx) => [
+                    idx + 1,
+                    String(item?.sender || "Participant"),
+                    String(item?.data || "")
+                ])
+                : [["-", "Notice", "No dialogue or chat messages recorded during this meeting session."]];
+
+            const tableOptions = {
+                startY: 68,
+                head: [['#', 'Speaker', 'Dialogue / Message Note']],
+                body: tableBody,
+                headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold' },
+                alternateRowStyles: { fillColor: [248, 250, 252] },
+                columnStyles: {
+                    0: { cellWidth: 12, halign: 'center' },
+                    1: { cellWidth: 45, fontStyle: 'bold' },
+                    2: { cellWidth: 'auto' }
+                },
+                styles: { fontSize: 9.5, cellPadding: 3.5, overflow: 'linebreak' }
+            };
+
+            if (typeof autoTable === 'function') {
+                autoTable(doc, tableOptions);
+            } else if (typeof doc.autoTable === 'function') {
+                doc.autoTable(tableOptions);
+            }
+
+            const totalPages = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= totalPages; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.setTextColor(140, 140, 140);
+                doc.text(`Page ${i} of ${totalPages} | Patshala Classroom Transcript`, 14, 290);
+            }
+
+            doc.save(`${safeRoomCode}_Transcript.pdf`);
+            showAlert("PDF downloaded successfully!");
+        } catch (error) {
+            console.error("PDF generation error:", error);
+            showAlert("PDF ডাউনলোডে সমস্যা হয়েছে। Console চেক করুন।");
+        }
     };
 
     return (
@@ -301,7 +353,7 @@ function ProfileComponent() {
                                 </Badge>
                             </Box>
 
-                            {/* User Bio Details (সঠিক মার্জিন ও প্যাডিং দিয়ে নাম স্পষ্ট করা হয়েছে) */}
+                            {/* User Bio Details */}
                             <Box sx={{ flexGrow: 1, pt: { xs: 0, sm: 2 }, textAlign: { xs: 'center', sm: 'left' } }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-start' }, gap: 1 }}>
                                     <Typography 
@@ -450,7 +502,7 @@ function ProfileComponent() {
                     </Grid>
                 </Grid>
 
-                {/* Previous Meeting Records Table (Re-join বাটন সরানো হয়েছে) */}
+                {/* Previous Meeting Records Table */}
                 <Paper elevation={3} sx={{ 
                     mt: 3, 
                     p: 3, 
@@ -479,12 +531,12 @@ function ProfileComponent() {
                                         <TableCell>Room Code</TableCell>
                                         <TableCell>Date</TableCell>
                                         <TableCell>Time / Duration</TableCell>
-                                        <TableCell align="right">Summary</TableCell>
+                                        <TableCell align="right">Summary & Actions</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
                                     {meetings.map((item, index) => (
-                                        <TableRow key={index} sx={{ '& td': { color: '#f8fafc', borderColor: 'rgba(255,255,255,0.04)' } }}>
+                                        <TableRow key={item.id || index} sx={{ '& td': { color: '#f8fafc', borderColor: 'rgba(255,255,255,0.04)' } }}>
                                             <TableCell sx={{ fontWeight: 700, color: '#FF9839' }}>
                                                 {item.meetingCode || item}
                                             </TableCell>
@@ -495,23 +547,46 @@ function ProfileComponent() {
                                                 {item.startTime ? `${item.startTime} (${item.duration})` : (item.duration || "Completed")}
                                             </TableCell>
                                             <TableCell align="right">
-                                                <Button 
-                                                    size="small" 
-                                                    variant="contained" 
-                                                    startIcon={<PictureAsPdfIcon fontSize="small" />}
-                                                    onClick={() => downloadMeetingPDF(item)}
-                                                    sx={{ 
-                                                        bgcolor: '#FF9839', 
-                                                        color: '#fff', 
-                                                        textTransform: 'none', 
-                                                        fontSize: '0.85rem',
-                                                        fontWeight: 600,
-                                                        px: 2,
-                                                        '&:hover': { bgcolor: '#e0852e' } 
-                                                    }} 
-                                                >
-                                                    Download PDF
-                                                </Button>
+                                                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap' }}>
+                                                    <Button 
+                                                        size="small" 
+                                                        variant="contained" 
+                                                        startIcon={<PictureAsPdfIcon fontSize="small" />}
+                                                        onClick={() => downloadMeetingPDF(item)}
+                                                        sx={{ 
+                                                            bgcolor: '#FF9839', 
+                                                            color: '#fff', 
+                                                            textTransform: 'none', 
+                                                            fontSize: '0.85rem',
+                                                            fontWeight: 600,
+                                                            px: 2,
+                                                            '&:hover': { bgcolor: '#e0852e' } 
+                                                        }} 
+                                                    >
+                                                        Download PDF
+                                                    </Button>
+
+                                                    <Button 
+                                                        size="small" 
+                                                        variant="outlined" 
+                                                        startIcon={<DeleteOutlineIcon fontSize="small" />}
+                                                        onClick={() => confirmDeleteMeeting(item)}
+                                                        sx={{ 
+                                                            borderColor: 'rgba(239, 68, 68, 0.45)', 
+                                                            color: '#ef4444', 
+                                                            textTransform: 'none', 
+                                                            fontSize: '0.85rem',
+                                                            fontWeight: 600,
+                                                            px: 1.5,
+                                                            '&:hover': { 
+                                                                borderColor: '#ef4444', 
+                                                                bgcolor: 'rgba(239, 68, 68, 0.12)' 
+                                                            } 
+                                                        }} 
+                                                    >
+                                                        Delete
+                                                    </Button>
+                                                </Box>
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -521,6 +596,39 @@ function ProfileComponent() {
                     )}
                 </Paper>
             </Container>
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog
+                open={deleteModalOpen}
+                onClose={() => setDeleteModalOpen(false)}
+                PaperProps={{
+                    sx: { bgcolor: '#111827', color: '#fff', borderRadius: 3, border: '1px solid rgba(239, 68, 68, 0.35)', p: 1 }
+                }}
+            >
+                <DialogTitle sx={{ fontWeight: 700, color: '#ef4444' }}>
+                    Confirm Delete
+                </DialogTitle>
+                <DialogContent>
+                    <Typography sx={{ color: '#cbd5e1' }}>
+                        Are you sure you want to delete the meeting record <strong>"{meetingToDelete?.meetingCode || meetingToDelete}"</strong>?
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: '#94a3b8', mt: 1 }}>
+                        This action will remove this meeting transcript entry from your profile list.
+                    </Typography>
+                </DialogContent>
+                <DialogActions sx={{ p: 2 }}>
+                    <Button onClick={() => setDeleteModalOpen(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="contained"
+                        onClick={handleDeleteMeeting}
+                        sx={{ bgcolor: '#ef4444', color: '#fff', textTransform: 'none', fontWeight: 600, '&:hover': { bgcolor: '#dc2626' } }}
+                    >
+                        Yes, Delete
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             {/* Notification Toast */}
             <Snackbar

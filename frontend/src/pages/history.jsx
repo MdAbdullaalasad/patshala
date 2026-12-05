@@ -43,6 +43,20 @@ export default function History() {
     const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
     const currentUserName = currentUser.name || "User";
 
+    // গেস্ট ইউজার হলে (টোকেন না থাকলে বা গেস্ট ফ্ল্যাগ থাকলে) ল্যান্ডিং পেজে (/) ফিরিয়ে নেবে
+    const isGuestSession =
+        !localStorage.getItem("token") ||
+        sessionStorage.getItem("is_guest_meeting_user") === "true";
+
+    const handleExitNavigation = () => {
+        if (isGuestSession) {
+            sessionStorage.removeItem("is_guest_meeting_user");
+            navigate("/");
+        } else {
+            navigate("/home");
+        }
+    };
+
     useEffect(() => {
         const loadHistory = async () => {
             const localHistory = localStorage.getItem("meeting_history");
@@ -53,7 +67,7 @@ export default function History() {
             }
 
             try {
-                if (getHistoryOfUser) {
+                if (getHistoryOfUser && !isGuestSession) {
                     const serverHistory = await getHistoryOfUser();
                     if (Array.isArray(serverHistory) && serverHistory.length > 0) {
                         setHistoryList(serverHistory);
@@ -68,7 +82,7 @@ export default function History() {
         };
 
         loadHistory();
-    }, [getHistoryOfUser]);
+    }, [getHistoryOfUser, isGuestSession]);
 
     // অংশগ্রহণকারীদের আসল নাম বের করার হেল্পার ফাংশন
     const getParticipants = (meeting) => {
@@ -336,10 +350,10 @@ export default function History() {
             }}>
                 <Button
                     startIcon={<ArrowBackIcon />}
-                    onClick={() => navigate("/home")}
+                    onClick={handleExitNavigation}
                     sx={{ color: '#FF9839', textTransform: 'none', fontWeight: 600 }}
                 >
-                    Back to Home
+                    {isGuestSession ? "Back to Landing Page" : "Back to Home"}
                 </Button>
                 <Typography variant="h6" sx={{ fontWeight: 700, color: '#f8fafc' }}>
                     Meeting History & Dialogue Summaries
@@ -347,10 +361,10 @@ export default function History() {
                 <Button
                     variant="outlined"
                     startIcon={<VideoCallIcon />}
-                    onClick={() => navigate("/home")}
+                    onClick={handleExitNavigation}
                     sx={{ borderColor: '#FF9839', color: '#FF9839', textTransform: 'none' }}
                 >
-                    New Call
+                    {isGuestSession ? "Landing Page" : "New Call"}
                 </Button>
             </Box>
 
@@ -373,10 +387,10 @@ export default function History() {
                         <Button
                             variant="contained"
                             startIcon={<VideoCallIcon />}
-                            onClick={() => navigate("/home")}
+                            onClick={handleExitNavigation}
                             sx={{ bgcolor: '#FF9839', textTransform: 'none', '&:hover': { bgcolor: '#e07b18' } }}
                         >
-                            Start a Meeting
+                            {isGuestSession ? "Go to Landing Page" : "Start a Meeting"}
                         </Button>
                     </Card>
                 ) : (
