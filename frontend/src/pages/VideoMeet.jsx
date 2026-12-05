@@ -453,6 +453,10 @@ export default function VideoMeetComponent() {
     };
 
     let connectToSocketServer = () => {
+        if (socketRef.current) {
+            try { socketRef.current.disconnect(); } catch (e) { }
+        }
+
         socketRef.current = io.connect(server_url, { secure: false });
         socketRef.current.on('signal', gotMessageFromServer);
 
@@ -500,7 +504,7 @@ export default function VideoMeetComponent() {
                             if (!remoteStream) return;
 
                             setVideos((prevVideos) => {
-                                // ডুপ্লিকেট socketId বা নিজের স্ট্রিম সরিয়ে একটিমাত্র ইউনিক এন্ট্রি রাখা
+                                // ডুপ্লিকেট socketId বা নিজের স্ট্রিম সরিয়ে প্রতিটি ইউজারের জন্য মাত্র ১টি কার্ড রাখা
                                 const cleaned = prevVideos.filter(
                                     (v) => v.socketId !== socketIdRef.current && v.socketId !== socketListId
                                 );
@@ -1015,7 +1019,7 @@ export default function VideoMeetComponent() {
                         )}
                     </div>
 
-                    {/* কোণার ছোট PiP ভিডিও */}
+                    {/* কোণার ছোট PiP ভিডিও (শুধুমাত্র ১টি বক্স দেখাবে) */}
                     {isRemoteOnMainStage ? (
                         <div
                             onClick={() => setFocusedTarget('self')}
