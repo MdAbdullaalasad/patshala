@@ -7,6 +7,7 @@ import VideoCallIcon from '@mui/icons-material/VideoCall';
 import LogoutIcon from '@mui/icons-material/Logout';
 import LayersIcon from '@mui/icons-material/Layers';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import { AuthContext } from '../contexts/AuthContext';
 import "../App.css";
 
@@ -18,6 +19,8 @@ function HomeComponent() {
 
     const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
     const userAvatar = localStorage.getItem("user_avatar") || storedUser.photoURL || "";
+    const isSuperAdmin = storedUser?.role === "superadmin";
+    const globalNotice = localStorage.getItem("patshala_announcement") || "";
 
     let handleJoinVideoCall = async () => {
         if (isJoining) return;
@@ -65,6 +68,25 @@ function HomeComponent() {
                 </div>
 
                 <div className="navActions" style={{ display: "flex", alignItems: "center", gap: "15px" }}>
+                    {isSuperAdmin && (
+                        <Button
+                            variant="contained"
+                            startIcon={<AdminPanelSettingsIcon />}
+                            onClick={() => navigate("/admin")}
+                            sx={{
+                                bgcolor: "#FF9839",
+                                color: "#000",
+                                fontWeight: 800,
+                                textTransform: "none",
+                                borderRadius: "10px",
+                                px: 2,
+                                '&:hover': { bgcolor: "#e0852e" }
+                            }}
+                        >
+                            Super Admin Panel
+                        </Button>
+                    )}
+
                     <div
                         className="historyBtn"
                         onClick={() => navigate("/profile")}
@@ -95,6 +117,22 @@ function HomeComponent() {
                     </Button>
                 </div>
             </div>
+
+            {globalNotice && (
+                <div style={{
+                    background: "linear-gradient(90deg, rgba(255,152,57,0.18), rgba(56,189,248,0.18))",
+                    border: "1px solid rgba(255, 152, 57, 0.45)",
+                    color: "#fde68a",
+                    padding: "10px 18px",
+                    borderRadius: "12px",
+                    margin: "12px 24px 0",
+                    fontSize: "0.92rem",
+                    fontWeight: 600,
+                    textAlign: "center"
+                }}>
+                    📢 Notice: {globalNotice}
+                </div>
+            )}
 
             <div className="meetContainer">
                 <div className="leftPanel">

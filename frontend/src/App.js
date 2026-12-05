@@ -9,6 +9,7 @@ import History from './pages/history';
 import ProfileComponent from './pages/profileComponent';
 import LayerPeelingPage from './pages/LayerPeelingpage';
 import PathologyComparePage from './pages/PathologyComparePage';
+import SuperAdminPanel from './pages/SuperAdminPanel';
 
 function App() {
   return (
@@ -37,7 +38,10 @@ function App() {
             {/* ৭. Pathology vs. Normal Comparison পেজ */}
             <Route path='/pathology-comparison' element={<PathologyComparePage />} />
 
-            {/* ৮. ভিডিও মিটিং রুম (ডায়নামিক রুম কোডের রাউট সবার নিচে রাখা ভালো) */}
+            {/* ৮. Super Admin মাস্টার কন্ট্রোল প্যানেল */}
+            <Route path='/admin' element={<SuperAdminPanel />} />
+
+            {/* ৯. ভিডিও মিটিং রুম (ডায়নামিক রুম কোডের রাউট সবার নিচে রাখা ভালো) */}
             <Route path='/:url' element={<VideoMeetComponent />} />
           </Routes>
         </AuthProvider>

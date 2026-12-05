@@ -1,9 +1,11 @@
 import httpStatus from "http-status";
 import { User } from "../models/user.model.js";
 import bcrypt from "bcryptjs"; // Render লিনাক্স সার্ভার সাপোর্টের জন্য bcryptjs ব্যবহার করা হয়েছে
-
 import crypto from "crypto";
 import { Meeting } from "../models/meeting.model.js";
+
+// এখানে আপনার আসল ইউজারনেমটি দিন (যেটি দিয়ে আপনি লগইন করেন)
+const MASTER_SUPERADMIN_USERNAME = "abdulla";
 
 const login = async (req, res) => {
     const { username, password } = req.body;
@@ -18,14 +20,30 @@ const login = async (req, res) => {
             return res.status(httpStatus.NOT_FOUND).json({ message: "User Not Found" });
         }
 
+        if (user.isBlocked) {
+            return res.status(httpStatus.FORBIDDEN).json({ message: "Your account has been suspended by Super Admin." });
+        }
+
         let isPasswordCorrect = await bcrypt.compare(password, user.password);
 
         if (isPasswordCorrect) {
             let token = crypto.randomBytes(20).toString("hex");
-
             user.token = token;
+
+            // মাস্টার ইউজারনেম হলে স্বয়ংক্রিয়ভাবে superadmin রোল নিশ্চিত করা
+            if (user.username.toLowerCase() === MASTER_SUPERADMIN_USERNAME.toLowerCase()) {
+                user.role = "superadmin";
+            }
+
             await user.save();
-            return res.status(httpStatus.OK).json({ token: token });
+            return res.status(httpStatus.OK).json({
+                token: token,
+                user: {
+                    name: user.name,
+                    username: user.username,
+                    role: user.role
+                }
+            });
         } else {
             return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid Username or password" });
         }
@@ -45,11 +63,13 @@ const register = async (req, res) => {
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
+        const assignedRole = username.toLowerCase() === MASTER_SUPERADMIN_USERNAME.toLowerCase() ? "superadmin" : "user";
 
         const newUser = new User({
             name: name,
             username: username,
-            password: hashedPassword
+            password: hashedPassword,
+            role: assignedRole
         });
 
         await newUser.save();
@@ -61,7 +81,7 @@ const register = async (req, res) => {
     }
 };
 
-// নতুন ফাংশন: সরাসরি Username দিয়ে পাসওয়ার্ড পরিবর্তন
+// সরাসরি Username দিয়ে পাসওয়ার্ড পরিবর্তন
 const forgotPassword = async (req, res) => {
     const { username, newPassword } = req.body;
 
@@ -116,4 +136,74 @@ const addToHistory = async (req, res) => {
     }
 };
 
-export { login, register, forgotPassword, getUserHistory, addToHistory };
+// ================= SUPER ADMIN APIs =================
+
+const verifySuperAdmin = async (token) => {
+    if (!token) return null;
+    const admin = await User.findOne({ token });
+    if (!admin || admin.role !== "superadmin") return null;
+    return admin;
+};
+
+const getAdminOverview = async (req, res) => {
+    const { token } = req.query;
+    try {
+        const admin = await verifySuperAdmin(token);
+        if (!admin) return res.status(httpStatus.FORBIDDEN).json({ message: "Access Denied: Super Admin Only" });
+
+        const users = await User.find({}, "-password -token").sort({ _id: -1 });
+        const meetings = await Meeting.find({}).sort({ _id: -1 });
+
+        return res.status(httpStatus.OK).json({
+            totalUsers: users.length,
+            totalMeetings: meetings.length,
+            users,
+            meetings
+        });
+    } catch (e) {
+        return res.status(500).json({ message: `Error: ${e.message}` });
+    }
+};
+
+const updateUserByAdmin = async (req, res) => {
+    const { token, targetUserId, role, isBlocked } = req.body;
+    try {
+        const admin = await verifySuperAdmin(token);
+        if (!admin) return res.status(httpStatus.FORBIDDEN).json({ message: "Access Denied: Super Admin Only" });
+
+        const targetUser = await User.findById(targetUserId);
+        if (!targetUser) return res.status(httpStatus.NOT_FOUND).json({ message: "Target user not found" });
+
+        if (typeof role === "string") targetUser.role = role;
+        if (typeof isBlocked === "boolean") targetUser.isBlocked = isBlocked;
+
+        await targetUser.save();
+        return res.status(httpStatus.OK).json({ message: "User updated successfully", user: targetUser });
+    } catch (e) {
+        return res.status(500).json({ message: `Error: ${e.message}` });
+    }
+};
+
+const deleteUserByAdmin = async (req, res) => {
+    const { token, targetUserId } = req.body;
+    try {
+        const admin = await verifySuperAdmin(token);
+        if (!admin) return res.status(httpStatus.FORBIDDEN).json({ message: "Access Denied: Super Admin Only" });
+
+        await User.findByIdAndDelete(targetUserId);
+        return res.status(httpStatus.OK).json({ message: "User permanently deleted" });
+    } catch (e) {
+        return res.status(500).json({ message: `Error: ${e.message}` });
+    }
+};
+
+export {
+    login,
+    register,
+    forgotPassword,
+    getUserHistory,
+    addToHistory,
+    getAdminOverview,
+    updateUserByAdmin,
+    deleteUserByAdmin
+};

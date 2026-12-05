@@ -41,11 +41,16 @@ export const AuthProvider = ({ children }) => {
                 password: password
             });
 
-            console.log(username, password);
-            console.log(request.data);
-
             if (request.status === httpStatus.OK) {
                 localStorage.setItem("token", request.data.token);
+                const serverUser = request.data.user || {};
+                localStorage.setItem("user", JSON.stringify({
+                    name: serverUser.name || username,
+                    username: serverUser.username || username,
+                    role: serverUser.role || "user",
+                    email: `${username}@patshala.local`,
+                    photoURL: ""
+                }));
                 router("/home");
             }
         } catch (err) {

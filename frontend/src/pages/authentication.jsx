@@ -70,13 +70,8 @@ export default function Authentication() {
         setError("");
         try {
             if (formState === 0) {
+                // AuthContext-এর handleLogin থেকেই role ("superadmin" / "user") সহ user সেভ হবে
                 await handleLogin(username, password);
-                localStorage.setItem("user", JSON.stringify({
-                    name: username,
-                    email: `${username}@patshala.local`,
-                    photoURL: ""
-                }));
-                navigate("/home");
             }
             if (formState === 1) {
                 let result = await handleRegister(name, username, password);
@@ -129,6 +124,7 @@ export default function Authentication() {
                 name: user.displayName || "Google User",
                 email: user.email || "",
                 uid: user.uid,
+                role: "user",
                 photoURL: user.photoURL || ""
             }));
 
