@@ -101,6 +101,7 @@ export default function VideoMeetComponent() {
         try {
             if (window.localStream) {
                 window.localStream.getTracks().forEach(track => track.stop());
+                window.localStream = null;
             }
         } catch (e) { }
 
@@ -175,43 +176,48 @@ export default function VideoMeetComponent() {
         }
     }, [videos, screen, xrayActive, focusedTarget]);
 
-    const getPermissions = async () => {
-        let hasVideo = false;
-        let hasAudio = false;
-
+    // একক কলে সরাসরি ক্যামেরা ও মাইক স্ট্রিম নেওয়া (ডাবল প্রোব করে ক্যামেরা লক না করার জন্য)
+    const acquireUserCameraStream = async () => {
         try {
-            const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
-            if (vStream) {
-                hasVideo = true;
-                vStream.getTracks().forEach(t => t.stop());
-            }
-        } catch (e) { }
+            const combined = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            setVideoAvailable(true);
+            setAudioAvailable(true);
+            return combined;
+        } catch (err) {
+            // কোনো একটি ডিভাইস না থাকলে আলাদাভাবে চেষ্টা করা
+            let videoTrack = null;
+            let audioTrack = null;
 
-        try {
-            const aStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            if (aStream) {
-                hasAudio = true;
-                aStream.getTracks().forEach(t => t.stop());
-            }
-        } catch (e) { }
-
-        setVideoAvailable(hasVideo);
-        setAudioAvailable(hasAudio);
-
-        if (hasVideo || hasAudio) {
             try {
-                const userMediaStream = await navigator.mediaDevices.getUserMedia({
-                    video: hasVideo,
-                    audio: hasAudio
-                });
-                if (userMediaStream) {
-                    window.localStream = userMediaStream;
-                    if (localVideoref.current) {
-                        localVideoref.current.srcObject = userMediaStream;
-                    }
-                }
-            } catch (error) {
-                console.error("Failed to acquire combined stream:", error);
+                const vOnly = await navigator.mediaDevices.getUserMedia({ video: true });
+                videoTrack = vOnly.getVideoTracks()[0] || null;
+                setVideoAvailable(Boolean(videoTrack));
+            } catch (e) {
+                setVideoAvailable(false);
+            }
+
+            try {
+                const aOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioTrack = aOnly.getAudioTracks()[0] || null;
+                setAudioAvailable(Boolean(audioTrack));
+            } catch (e) {
+                setAudioAvailable(false);
+            }
+
+            const tracks = [];
+            if (videoTrack) tracks.push(videoTrack);
+            if (audioTrack) tracks.push(audioTrack);
+            return tracks.length > 0 ? new MediaStream(tracks) : null;
+        }
+    };
+
+    const getPermissions = async () => {
+        const userMediaStream = await acquireUserCameraStream();
+        if (userMediaStream) {
+            window.localStream = userMediaStream;
+            if (localVideoref.current) {
+                localVideoref.current.srcObject = userMediaStream;
+                localVideoref.current.play().catch(() => { });
             }
         }
 
@@ -404,10 +410,16 @@ export default function VideoMeetComponent() {
     let gotMessageFromServer = (fromId, message) => {
         var signal = JSON.parse(message);
 
-        if (fromId !== socketIdRef.current) {
+        if (fromId !== socketIdRef.current && connections[fromId]) {
             if (signal.sdp) {
                 connections[fromId].setRemoteDescription(new RTCSessionDescription(signal.sdp)).then(() => {
                     if (signal.sdp.type === 'offer') {
+                        // Answer পাঠানোর আগে হোস্টের সক্রিয় ভিডিও ও অডিও ট্র্যাক নিশ্চিত করা
+                        const activeOutgoingStream = xrayStreamRef.current || window.localStream;
+                        if (activeOutgoingStream) {
+                            attachStreamTracks(connections[fromId], activeOutgoingStream);
+                        }
+
                         connections[fromId].createAnswer().then((description) => {
                             connections[fromId].setLocalDescription(description).then(() => {
                                 socketRef.current.emit('signal', fromId, JSON.stringify({ 'sdp': connections[fromId].localDescription }));
@@ -443,6 +455,10 @@ export default function VideoMeetComponent() {
             socketRef.current.on('user-left', (id) => {
                 setVideos((videos) => videos.filter((v) => v.socketId !== id));
                 videoRef.current = videoRef.current.filter((v) => v.socketId !== id);
+                if (connections[id]) {
+                    try { connections[id].close(); } catch (e) { }
+                    delete connections[id];
+                }
             });
 
             socketRef.current.on('user-joined', (id, clients) => {
@@ -459,7 +475,7 @@ export default function VideoMeetComponent() {
                         };
 
                         connections[socketListId].ontrack = (event) => {
-                            const remoteStream = event.streams[0];
+                            const remoteStream = event.streams[0] || new MediaStream([event.track]);
                             if (!remoteStream) return;
 
                             let videoExists = videoRef.current.find(v => v.socketId === socketListId);
@@ -495,6 +511,11 @@ export default function VideoMeetComponent() {
                             let blackSilence = (...args) => new MediaStream([black(...args), silence()]);
                             window.localStream = blackSilence();
                             attachStreamTracks(connections[socketListId], window.localStream);
+                        }
+                    } else {
+                        const activeOutgoingStream = xrayStreamRef.current || window.localStream;
+                        if (activeOutgoingStream) {
+                            attachStreamTracks(connections[socketListId], activeOutgoingStream);
                         }
                     }
                 });
@@ -693,9 +714,39 @@ export default function VideoMeetComponent() {
         }
     };
 
-    let getMedia = () => {
-        setVideo(videoAvailable);
-        setAudio(audioAvailable);
+    let getMedia = async () => {
+        // কানেক্ট চাপে ঢোকার সময় ক্যামেরা ট্র্যাক যদি না থাকে বা বন্ধ হয়ে থাকে তবে আবার নেওয়া
+        const currentVideoTracks = window.localStream ? window.localStream.getVideoTracks() : [];
+        if (currentVideoTracks.length === 0 || currentVideoTracks[0].readyState === 'ended') {
+            const freshStream = await acquireUserCameraStream();
+            if (freshStream) {
+                window.localStream = freshStream;
+            }
+        }
+
+        if (window.localStream) {
+            const vTrack = window.localStream.getVideoTracks()[0];
+            if (vTrack) {
+                vTrack.enabled = true;
+                setVideo(true);
+            } else {
+                setVideo(false);
+            }
+
+            const aTrack = window.localStream.getAudioTracks()[0];
+            if (aTrack) {
+                aTrack.enabled = true;
+                setAudio(true);
+            } else {
+                setAudio(false);
+            }
+
+            if (localVideoref.current) {
+                localVideoref.current.srcObject = window.localStream;
+                localVideoref.current.play().catch(() => { });
+            }
+        }
+
         if (!isGuestUser) {
             startDirectAudioRecording();
         }
@@ -707,12 +758,6 @@ export default function VideoMeetComponent() {
         setUsername(activeName);
         setAskForUsername(false);
         setMeetingStartTime(new Date());
-
-        setTimeout(() => {
-            if (localVideoref.current && window.localStream) {
-                localVideoref.current.srcObject = window.localStream;
-            }
-        }, 150);
 
         getMedia();
     };
