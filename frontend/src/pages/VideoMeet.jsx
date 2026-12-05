@@ -46,22 +46,20 @@ export default function VideoMeetComponent() {
     let xrayStreamRef = useRef(null);
     let screenStreamRef = useRef(null);
 
-    // লিংক দিয়ে ঢোকা ইউজার লগইন না থাকলে সে Guest হিসেবে গণ্য হবে
     const storedToken = localStorage.getItem("token");
     const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
     const isGuestUser = !storedToken || !storedUser?.name;
 
     let [videoAvailable, setVideoAvailable] = useState(true);
     let [audioAvailable, setAudioAvailable] = useState(true);
+    let [cameraErrorMsg, setCameraErrorMsg] = useState("");
 
     let [video, setVideo] = useState(true);
     let [audio, setAudio] = useState(true);
     let [screen, setScreen] = useState(false);
 
-    // এক ভাগ (Single Main Stage) ফোকাস স্টেট: 'self' বা অপোনেন্টের socketId
     let [focusedTarget, setFocusedTarget] = useState('self');
 
-    // AI X-Ray Mirror States
     let [xrayActive, setXrayActive] = useState(false);
     let [xrayMode, setXrayMode] = useState('skull');
 
@@ -127,7 +125,6 @@ export default function VideoMeetComponent() {
         } catch (e) { }
     };
 
-    // গেস্ট অপোনেন্ট ব্রাউজারের Back বাটনে চাপলে প্রোফাইলে না গিয়ে সরাসরি ল্যান্ডিং পেজে (/) ফিরবে
     useEffect(() => {
         if (!isGuestUser) return;
 
@@ -166,7 +163,6 @@ export default function VideoMeetComponent() {
         };
     }, []);
 
-    // নতুন অপোনেন্ট এলে স্ক্রিন শেয়ার না থাকলে তার ভিডিও মেইন এক-ভাগ পর্দায় আনা
     useEffect(() => {
         if (!screen && !xrayActive && videos.length > 0 && focusedTarget === 'self') {
             setFocusedTarget(videos[0].socketId);
@@ -176,39 +172,65 @@ export default function VideoMeetComponent() {
         }
     }, [videos, screen, xrayActive, focusedTarget]);
 
-    // একক কলে সরাসরি ক্যামেরা ও মাইক স্ট্রিম নেওয়া (ডাবল প্রোব করে ক্যামেরা লক না করার জন্য)
+    // লবি, মেইন স্টেজ বা PiP বক্স পরিবর্তন হলেই localVideoref-এ স্ট্রিম পুনরায় বাইন্ড করা
+    useEffect(() => {
+        if (localVideoref.current && window.localStream) {
+            if (localVideoref.current.srcObject !== window.localStream) {
+                localVideoref.current.srcObject = window.localStream;
+            }
+            localVideoref.current.play().catch(() => { });
+        }
+    }, [askForUsername, videos, screen, xrayActive, focusedTarget]);
+
+    // DroidCam ও ওয়েবক্যামের জন্য মাল্টি-ফলব্যাক ক্যামেরা অ্যাক্সেস
     const acquireUserCameraStream = async () => {
+        setCameraErrorMsg("");
+        let videoTrack = null;
+        let audioTrack = null;
+
+        // ১. প্রথমে একসাথে অডিও+ভিডিও চেষ্টা করা
         try {
-            const combined = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            const combined = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user" },
+                audio: true
+            });
             setVideoAvailable(true);
             setAudioAvailable(true);
             return combined;
         } catch (err) {
-            // কোনো একটি ডিভাইস না থাকলে আলাদাভাবে চেষ্টা করা
-            let videoTrack = null;
-            let audioTrack = null;
-
-            try {
-                const vOnly = await navigator.mediaDevices.getUserMedia({ video: true });
-                videoTrack = vOnly.getVideoTracks()[0] || null;
-                setVideoAvailable(Boolean(videoTrack));
-            } catch (e) {
-                setVideoAvailable(false);
-            }
-
-            try {
-                const aOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
-                audioTrack = aOnly.getAudioTracks()[0] || null;
-                setAudioAvailable(Boolean(audioTrack));
-            } catch (e) {
-                setAudioAvailable(false);
-            }
-
-            const tracks = [];
-            if (videoTrack) tracks.push(videoTrack);
-            if (audioTrack) tracks.push(audioTrack);
-            return tracks.length > 0 ? new MediaStream(tracks) : null;
+            console.warn("Combined getUserMedia failed, trying separate tracks:", err?.name, err?.message);
         }
+
+        // ২. আলাদাভাবে ভিডিও নেওয়া (DroidCam বা ভার্চুয়াল ক্যামে constraints ছাড়া ভালো কাজ করে)
+        try {
+            const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            videoTrack = vStream.getVideoTracks()[0] || null;
+            setVideoAvailable(Boolean(videoTrack));
+        } catch (vErr) {
+            console.error("Camera error:", vErr?.name, vErr?.message);
+            setVideoAvailable(false);
+            if (vErr?.name === "NotReadableError" || vErr?.name === "TrackStartError") {
+                setCameraErrorMsg("ক্যামেরাটি অন্য ট্যাব বা অ্যাপে (যেমন DroidCam) চালু আছে! অন্য ট্যাব বন্ধ করুন।");
+            } else if (vErr?.name === "NotAllowedError") {
+                setCameraErrorMsg("ব্রাউজারে ক্যামেরা পারমিশন ব্লক করা আছে! Allow করুন।");
+            } else {
+                setCameraErrorMsg("ক্যামেরা পাওয়া যাচ্ছে না। ক্যামেরা কানেকশন চেক করুন।");
+            }
+        }
+
+        // ৩. আলাদাভাবে অডিও নেওয়া
+        try {
+            const aStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioTrack = aStream.getAudioTracks()[0] || null;
+            setAudioAvailable(Boolean(audioTrack));
+        } catch (aErr) {
+            setAudioAvailable(false);
+        }
+
+        const tracks = [];
+        if (videoTrack) tracks.push(videoTrack);
+        if (audioTrack) tracks.push(audioTrack);
+        return tracks.length > 0 ? new MediaStream(tracks) : null;
     };
 
     const getPermissions = async () => {
@@ -414,7 +436,6 @@ export default function VideoMeetComponent() {
             if (signal.sdp) {
                 connections[fromId].setRemoteDescription(new RTCSessionDescription(signal.sdp)).then(() => {
                     if (signal.sdp.type === 'offer') {
-                        // Answer পাঠানোর আগে হোস্টের সক্রিয় ভিডিও ও অডিও ট্র্যাক নিশ্চিত করা
                         const activeOutgoingStream = xrayStreamRef.current || window.localStream;
                         if (activeOutgoingStream) {
                             attachStreamTracks(connections[fromId], activeOutgoingStream);
@@ -564,12 +585,25 @@ export default function VideoMeetComponent() {
         }
     };
 
-    let handleVideo = () => {
-        if (window.localStream) {
-            const videoTrack = window.localStream.getVideoTracks()[0];
-            if (videoTrack) {
-                videoTrack.enabled = !videoTrack.enabled;
-                setVideo(videoTrack.enabled);
+    let handleVideo = async () => {
+        const existingTracks = window.localStream ? window.localStream.getVideoTracks() : [];
+        if (existingTracks.length > 0 && existingTracks[0].readyState === 'live') {
+            existingTracks[0].enabled = !existingTracks[0].enabled;
+            setVideo(existingTracks[0].enabled);
+        } else {
+            // ক্যামেরা ট্র্যাক না থাকলে বা কালো হয়ে থাকলে নতুন করে ক্যামেরা চালু করা
+            const freshStream = await acquireUserCameraStream();
+            if (freshStream) {
+                window.localStream = freshStream;
+                const newVTrack = freshStream.getVideoTracks()[0];
+                setVideo(Boolean(newVTrack));
+                if (localVideoref.current) {
+                    localVideoref.current.srcObject = freshStream;
+                    localVideoref.current.play().catch(() => { });
+                }
+                if (newVTrack) {
+                    await replaceVideoTrackOnPeers(newVTrack);
+                }
             }
         }
     };
@@ -615,7 +649,6 @@ export default function VideoMeetComponent() {
     };
 
     const saveRecordAndRedirect = (audioDataUrl = "") => {
-        // গেস্ট ইউজার হলে হিস্ট্রিতে অন্যের নামে সেভ না করে সরাসরি ল্যান্ডিং পেজে (/) পাঠাবে
         if (isGuestUser) {
             cleanupMediaAndSockets();
             window.location.replace("/");
@@ -715,7 +748,6 @@ export default function VideoMeetComponent() {
     };
 
     let getMedia = async () => {
-        // কানেক্ট চাপে ঢোকার সময় ক্যামেরা ট্র্যাক যদি না থাকে বা বন্ধ হয়ে থাকে তবে আবার নেওয়া
         const currentVideoTracks = window.localStream ? window.localStream.getVideoTracks() : [];
         if (currentVideoTracks.length === 0 || currentVideoTracks[0].readyState === 'ended') {
             const freshStream = await acquireUserCameraStream();
@@ -762,7 +794,14 @@ export default function VideoMeetComponent() {
         getMedia();
     };
 
-    // এক ভাগ (Single Main Stage) লজিক
+    const bindLocalVideoElement = (el) => {
+        localVideoref.current = el;
+        if (el && window.localStream && el.srcObject !== window.localStream) {
+            el.srcObject = window.localStream;
+            el.play().catch(() => { });
+        }
+    };
+
     const activeRemoteVideo = videos.find(v => v.socketId === focusedTarget) || (videos.length > 0 && focusedTarget !== 'self' ? videos[0] : null);
     const isRemoteOnMainStage = Boolean(activeRemoteVideo && !screen && !xrayActive);
     const pipRemoteVideos = videos.filter(v => !isRemoteOnMainStage || v.socketId !== activeRemoteVideo?.socketId);
@@ -797,15 +836,35 @@ export default function VideoMeetComponent() {
                                 Guest mode • Exit or Back returns directly to Landing Page
                             </p>
                         )}
-                        <div style={{ width: "100%", height: "240px", borderRadius: "16px", overflow: "hidden", marginBottom: "20px", background: "#000" }}>
+                        <div style={{ width: "100%", height: "240px", borderRadius: "16px", overflow: "hidden", marginBottom: "14px", background: "#000", position: "relative" }}>
                             <video
-                                ref={localVideoref}
+                                ref={bindLocalVideoElement}
                                 autoPlay
                                 muted
                                 playsInline
                                 style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }}
                             />
                         </div>
+                        {cameraErrorMsg && (
+                            <div style={{
+                                background: "rgba(239, 68, 68, 0.15)",
+                                border: "1px solid rgba(239, 68, 68, 0.5)",
+                                color: "#fca5a5",
+                                padding: "8px 12px",
+                                borderRadius: "10px",
+                                fontSize: "0.82rem",
+                                marginBottom: "14px"
+                            }}>
+                                {cameraErrorMsg}
+                                <Button
+                                    size="small"
+                                    onClick={getPermissions}
+                                    sx={{ color: "#38bdf8", textTransform: "none", ml: 1, fontWeight: 700 }}
+                                >
+                                    Retry Camera
+                                </Button>
+                            </div>
+                        )}
                         <TextField
                             fullWidth
                             label={isGuestUser ? "Your Name (Optional - defaults to Guest)" : "Username"}
@@ -843,7 +902,6 @@ export default function VideoMeetComponent() {
                 </div>
             ) : (
                 <div className={styles.meetVideoContainer} style={{ display: 'block', position: 'relative' }}>
-                    {/* স্ট্যাটাস ব্যানার */}
                     <div style={{
                         position: 'absolute',
                         top: '20px',
@@ -889,7 +947,7 @@ export default function VideoMeetComponent() {
                         )}
                     </div>
 
-                    {/* এক ভাগ (Single Main Stage) — ডাবল পার্টিশন ছাড়া */}
+                    {/* এক ভাগ (Single Main Stage) */}
                     <div
                         onClick={() => {
                             if (isRemoteOnMainStage && videos.length > 0) {
@@ -928,7 +986,7 @@ export default function VideoMeetComponent() {
                             />
                         ) : (
                             <video
-                                ref={localVideoref}
+                                ref={bindLocalVideoElement}
                                 autoPlay
                                 muted
                                 playsInline
@@ -952,7 +1010,7 @@ export default function VideoMeetComponent() {
                         )}
                     </div>
 
-                    {/* কোণার ছোট PiP ভিডিও (ক্লিক করলে মেইন পর্দায় চলে আসবে) */}
+                    {/* কোণার ছোট PiP ভিডিও */}
                     {isRemoteOnMainStage ? (
                         <div
                             onClick={() => setFocusedTarget('self')}
@@ -972,7 +1030,7 @@ export default function VideoMeetComponent() {
                             }}
                         >
                             <video
-                                ref={localVideoref}
+                                ref={bindLocalVideoElement}
                                 autoPlay
                                 muted
                                 playsInline
@@ -1026,7 +1084,7 @@ export default function VideoMeetComponent() {
                         ))
                     )}
 
-                    {/* X-Ray চালু থাকলে Skull / Hand / Full Body মোড সুইচ বাটন */}
+                    {/* X-Ray মোড সুইচ বাটন */}
                     {xrayActive && (
                         <div style={{
                             position: 'absolute', top: '24px', right: showModal ? '400px' : '25px', zIndex: 35,
