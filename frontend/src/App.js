@@ -6,7 +6,9 @@ import { AuthProvider } from './contexts/AuthContext';
 import VideoMeetComponent from './pages/VideoMeet';
 import HomeComponent from './pages/home';
 import History from './pages/history';
-import ProfileComponent from './pages/profileComponent'; // ছোট হাতের 'p' দিয়ে ঠিক করা হয়েছে
+import ProfileComponent from './pages/profileComponent';
+import LayerPeelingPage from './pages/LayerPeelingpage';
+import PathologyComparePage from './pages/PathologyComparePage';
 
 function App() {
   return (
@@ -14,7 +16,7 @@ function App() {
       <Router>
         <AuthProvider>
           <Routes>
-            {/* ১. ওয়েবসাইট খুললেই প্রথমে ল্যান্ডিং পেজ শো করবে */}
+            {/* ১. ওয়েবসাইট খুললেই প্রথমে ল্যান্ডিং পেজ শো করবে */}
             <Route path='/' element={<LandingPage />} />
 
             {/* ২. লগইন ও রেজিস্ট্রেশন পেজ */}
@@ -23,13 +25,19 @@ function App() {
             {/* ৩. ব্যবহারকারীর হোম ড্যাশবোর্ড */}
             <Route path='/home' element={<HomeComponent />} />
 
-            {/* ৪. মিটিং হিস্ট্রি, ডায়ালগ ও PDF ডাউনলোড পেজ */}
+            {/* ৪. মিটিং হিস্ট্রি, ডায়ালগ ও PDF ডাউনলোড পেজ */}
             <Route path='/history' element={<History />} />
 
             {/* ৫. ইউজারের প্রোফাইল পেজ */}
             <Route path='/profile' element={<ProfileComponent />} />
 
-            {/* ৬. ভিডিও মিটিং রুম */}
+            {/* ৬. Layer Peeling / Exploded View পেজ */}
+            <Route path='/layer-peeling' element={<LayerPeelingPage />} />
+
+            {/* ৭. Pathology vs. Normal Comparison পেজ */}
+            <Route path='/pathology-comparison' element={<PathologyComparePage />} />
+
+            {/* ৮. ভিডিও মিটিং রুম (ডায়নামিক রুম কোডের রাউট সবার নিচে রাখা ভালো) */}
             <Route path='/:url' element={<VideoMeetComponent />} />
           </Routes>
         </AuthProvider>

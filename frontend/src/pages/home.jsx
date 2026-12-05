@@ -5,6 +5,8 @@ import { Button, IconButton, TextField, InputAdornment, Avatar } from '@mui/mate
 import RestoreIcon from '@mui/icons-material/Restore';
 import VideoCallIcon from '@mui/icons-material/VideoCall';
 import LogoutIcon from '@mui/icons-material/Logout';
+import LayersIcon from '@mui/icons-material/Layers';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import { AuthContext } from '../contexts/AuthContext';
 import "../App.css";
 
@@ -138,6 +140,58 @@ function HomeComponent() {
                             >
                                 {isJoining ? "Joining..." : "Join Room"}
                             </Button>
+                        </div>
+
+                        {/* Medical 3D Anatomy Lab বাটনসমূহ */}
+                        <div style={{
+                            marginTop: "24px",
+                            paddingTop: "18px",
+                            borderTop: "1px solid rgba(255, 255, 255, 0.1)"
+                        }}>
+                            <p style={{ color: "#94a3b8", fontSize: "0.85rem", marginBottom: "12px", fontWeight: 600 }}>
+                                Interactive 3D Medical Anatomy Labs:
+                            </p>
+                            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<LayersIcon />}
+                                    onClick={() => navigate("/layer-peeling")}
+                                    sx={{
+                                        borderColor: "#38bdf8",
+                                        color: "#7dd3fc",
+                                        bgcolor: "rgba(56, 189, 248, 0.1)",
+                                        textTransform: "none",
+                                        fontWeight: 600,
+                                        borderRadius: "10px",
+                                        '&:hover': {
+                                            borderColor: "#7dd3fc",
+                                            bgcolor: "rgba(56, 189, 248, 0.2)"
+                                        }
+                                    }}
+                                >
+                                    Layer Peeling &amp; Exploded View
+                                </Button>
+
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<FavoriteBorderIcon />}
+                                    onClick={() => navigate("/pathology-comparison")}
+                                    sx={{
+                                        borderColor: "#f87171",
+                                        color: "#fca5a5",
+                                        bgcolor: "rgba(248, 113, 113, 0.1)",
+                                        textTransform: "none",
+                                        fontWeight: 600,
+                                        borderRadius: "10px",
+                                        '&:hover': {
+                                            borderColor: "#fca5a5",
+                                            bgcolor: "rgba(248, 113, 113, 0.2)"
+                                        }
+                                    }}
+                                >
+                                    Normal vs. Pathology Heart
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>
