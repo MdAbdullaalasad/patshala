@@ -182,13 +182,11 @@ export default function VideoMeetComponent() {
         }
     }, [askForUsername, videos, screen, xrayActive, focusedTarget]);
 
-    // DroidCam ও ওয়েবক্যামের জন্য মাল্টি-ফলব্যাক ক্যামেরা অ্যাক্সেস
     const acquireUserCameraStream = async () => {
         setCameraErrorMsg("");
         let videoTrack = null;
         let audioTrack = null;
 
-        // ১. প্রথমে একসাথে অডিও+ভিডিও চেষ্টা করা
         try {
             const combined = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: "user" },
@@ -201,7 +199,6 @@ export default function VideoMeetComponent() {
             console.warn("Combined getUserMedia failed, trying separate tracks:", err?.name, err?.message);
         }
 
-        // ২. আলাদাভাবে ভিডিও নেওয়া (DroidCam বা ভার্চুয়াল ক্যামে constraints ছাড়া ভালো কাজ করে)
         try {
             const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
             videoTrack = vStream.getVideoTracks()[0] || null;
@@ -218,7 +215,6 @@ export default function VideoMeetComponent() {
             }
         }
 
-        // ৩. আলাদাভাবে অডিও নেওয়া
         try {
             const aStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             audioTrack = aStream.getAudioTracks()[0] || null;
@@ -474,8 +470,11 @@ export default function VideoMeetComponent() {
             });
 
             socketRef.current.on('user-left', (id) => {
-                setVideos((videos) => videos.filter((v) => v.socketId !== id));
-                videoRef.current = videoRef.current.filter((v) => v.socketId !== id);
+                setVideos((prev) => {
+                    const updated = prev.filter((v) => v.socketId !== id);
+                    videoRef.current = updated;
+                    return updated;
+                });
                 if (connections[id]) {
                     try { connections[id].close(); } catch (e) { }
                     delete connections[id];
@@ -496,33 +495,27 @@ export default function VideoMeetComponent() {
                         };
 
                         connections[socketListId].ontrack = (event) => {
+                            if (socketListId === socketIdRef.current) return;
                             const remoteStream = event.streams[0] || new MediaStream([event.track]);
                             if (!remoteStream) return;
 
-                            let videoExists = videoRef.current.find(v => v.socketId === socketListId);
-
-                            if (videoExists) {
-                                setVideos(videos => {
-                                    const updatedVideos = videos.map(v =>
-                                        v.socketId === socketListId ? { ...v, stream: remoteStream } : v
-                                    );
-                                    videoRef.current = updatedVideos;
-                                    return updatedVideos;
-                                });
-                            } else {
-                                let newVideo = {
-                                    socketId: socketListId,
-                                    stream: remoteStream,
-                                    autoplay: true,
-                                    playsinline: true
-                                };
-
-                                setVideos(videos => {
-                                    const updatedVideos = [...videos, newVideo];
-                                    videoRef.current = updatedVideos;
-                                    return updatedVideos;
-                                });
-                            }
+                            setVideos((prevVideos) => {
+                                // ডুপ্লিকেট socketId বা নিজের স্ট্রিম সরিয়ে একটিমাত্র ইউনিক এন্ট্রি রাখা
+                                const cleaned = prevVideos.filter(
+                                    (v) => v.socketId !== socketIdRef.current && v.socketId !== socketListId
+                                );
+                                const updatedVideos = [
+                                    ...cleaned,
+                                    {
+                                        socketId: socketListId,
+                                        stream: remoteStream,
+                                        autoplay: true,
+                                        playsinline: true
+                                    }
+                                ];
+                                videoRef.current = updatedVideos;
+                                return updatedVideos;
+                            });
                         };
 
                         const activeOutgoingStream = xrayStreamRef.current || window.localStream;
@@ -591,7 +584,6 @@ export default function VideoMeetComponent() {
             existingTracks[0].enabled = !existingTracks[0].enabled;
             setVideo(existingTracks[0].enabled);
         } else {
-            // ক্যামেরা ট্র্যাক না থাকলে বা কালো হয়ে থাকলে নতুন করে ক্যামেরা চালু করা
             const freshStream = await acquireUserCameraStream();
             if (freshStream) {
                 window.localStream = freshStream;
@@ -802,9 +794,22 @@ export default function VideoMeetComponent() {
         }
     };
 
-    const activeRemoteVideo = videos.find(v => v.socketId === focusedTarget) || (videos.length > 0 && focusedTarget !== 'self' ? videos[0] : null);
+    // ডুপ্লিকেট socketId বা একই stream.id বাদ দিয়ে ইউনিক রিমোট ভিডিও বের করা
+    const uniqueRemoteVideos = videos.filter(
+        (v, index, self) =>
+            v.socketId !== socketIdRef.current &&
+            index === self.findIndex((item) => item.socketId === v.socketId || item.stream?.id === v.stream?.id)
+    );
+
+    const activeRemoteVideo =
+        uniqueRemoteVideos.find((v) => v.socketId === focusedTarget) ||
+        (uniqueRemoteVideos.length > 0 && focusedTarget !== 'self' ? uniqueRemoteVideos[0] : null);
+
     const isRemoteOnMainStage = Boolean(activeRemoteVideo && !screen && !xrayActive);
-    const pipRemoteVideos = videos.filter(v => !isRemoteOnMainStage || v.socketId !== activeRemoteVideo?.socketId);
+
+    const pipRemoteVideos = uniqueRemoteVideos.filter(
+        (v) => !isRemoteOnMainStage || v.socketId !== activeRemoteVideo?.socketId
+    );
 
     return (
         <div>
@@ -950,7 +955,7 @@ export default function VideoMeetComponent() {
                     {/* এক ভাগ (Single Main Stage) */}
                     <div
                         onClick={() => {
-                            if (isRemoteOnMainStage && videos.length > 0) {
+                            if (isRemoteOnMainStage && uniqueRemoteVideos.length > 0) {
                                 setFocusedTarget('self');
                             }
                         }}
