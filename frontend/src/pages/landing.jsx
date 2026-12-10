@@ -1,15 +1,29 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import "../App.css";
 
 export default function LandingPage() {
     const navigate = useNavigate();
+    const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    useEffect(() => {
+        const handleResize = () => {
+            const mobile = window.innerWidth <= 768;
+            setIsMobile(mobile);
+            if (!mobile) setMenuOpen(false);
+        };
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, []);
 
     const handleSignIn = () => {
+        setMenuOpen(false);
         navigate("/auth?mode=signin");
     };
 
     const handleSignUp = () => {
+        setMenuOpen(false);
         navigate("/auth?mode=signup");
     };
 
@@ -22,21 +36,21 @@ export default function LandingPage() {
             background: "radial-gradient(circle at 15% 20%, #131c31 0%, #090d16 55%, #05070c 100%)",
             color: "#ffffff"
         }}>
-            {/* 🌐 প্রিমিয়াম ন্যাভিগেশন বার — শুধুমাত্র Sign In ও Sign Up */}
+            {/* প্রিমিয়াম ন্যাভিগেশন বার */}
             <nav style={{
-                padding: "18px 6%",
+                padding: "16px 6%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
                 borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
                 backdropFilter: "blur(14px)",
-                background: "rgba(9, 13, 22, 0.78)",
+                background: "rgba(9, 13, 22, 0.85)",
                 position: "sticky",
                 top: 0,
                 zIndex: 100
             }}>
                 <div className="navHeader" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
-                    <h2 className="brandLogoHeading" style={{ display: "flex", alignItems: "center", gap: "12px", margin: 0 }}>
+                    <h2 className="brandLogoHeading" style={{ display: "flex", alignItems: "center", gap: "10px", margin: 0 }}>
                         <img
                             src="/icon1.png"
                             alt="Patshala Logo"
@@ -46,71 +60,134 @@ export default function LandingPage() {
                     </h2>
                 </div>
 
-                {/* ডান কোণায় Sign In ও Sign Up বাটন */}
-                <div className="navlist" style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                    <button
-                        onClick={handleSignIn}
-                        style={{
-                            background: "transparent",
-                            color: "#f8fafc",
-                            border: "1px solid rgba(255, 255, 255, 0.28)",
-                            padding: "10px 22px",
-                            borderRadius: "10px",
-                            fontSize: "0.95rem",
-                            fontWeight: "600",
-                            cursor: "pointer",
-                            transition: "all 0.25s ease"
-                        }}
-                        onMouseOver={(e) => {
-                            e.currentTarget.style.borderColor = "#FF9839";
-                            e.currentTarget.style.color = "#FF9839";
-                        }}
-                        onMouseOut={(e) => {
-                            e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.28)";
-                            e.currentTarget.style.color = "#f8fafc";
-                        }}
-                    >
-                        Sign In
-                    </button>
+                {/* ডেস্কটপে সরাসরি বাটন, মোবাইলে সবসময় থ্রি-ডট (⋮) মেনু */}
+                {!isMobile ? (
+                    <div className="navlist" style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                        <button
+                            onClick={handleSignIn}
+                            style={{
+                                background: "transparent",
+                                color: "#f8fafc",
+                                border: "1px solid rgba(255, 255, 255, 0.28)",
+                                padding: "10px 22px",
+                                borderRadius: "10px",
+                                fontSize: "0.95rem",
+                                fontWeight: "600",
+                                cursor: "pointer"
+                            }}
+                        >
+                            Sign In
+                        </button>
 
-                    <button
-                        onClick={handleSignUp}
-                        style={{
-                            background: "linear-gradient(135deg, #FF9839 0%, #f97316 100%)",
-                            color: "#ffffff",
-                            border: "none",
-                            padding: "10px 24px",
-                            borderRadius: "10px",
-                            fontSize: "0.95rem",
-                            fontWeight: "700",
-                            cursor: "pointer",
-                            boxShadow: "0 6px 20px rgba(255, 152, 57, 0.35)",
-                            transition: "transform 0.2s ease, box-shadow 0.2s ease"
-                        }}
-                        onMouseOver={(e) => {
-                            e.currentTarget.style.transform = "translateY(-1px)";
-                            e.currentTarget.style.boxShadow = "0 8px 25px rgba(255, 152, 57, 0.5)";
-                        }}
-                        onMouseOut={(e) => {
-                            e.currentTarget.style.transform = "translateY(0)";
-                            e.currentTarget.style.boxShadow = "0 6px 20px rgba(255, 152, 57, 0.35)";
-                        }}
-                    >
-                        Sign Up
-                    </button>
-                </div>
+                        <button
+                            onClick={handleSignUp}
+                            style={{
+                                background: "linear-gradient(135deg, #FF9839 0%, #f97316 100%)",
+                                color: "#ffffff",
+                                border: "none",
+                                padding: "10px 24px",
+                                borderRadius: "10px",
+                                fontSize: "0.95rem",
+                                fontWeight: "700",
+                                cursor: "pointer",
+                                boxShadow: "0 6px 20px rgba(255, 152, 57, 0.35)"
+                            }}
+                        >
+                            Sign Up
+                        </button>
+                    </div>
+                ) : (
+                    <div style={{ position: "relative" }}>
+                        <button
+                            type="button"
+                            onClick={() => setMenuOpen((prev) => !prev)}
+                            aria-label="Menu"
+                            style={{
+                                width: "40px",
+                                height: "40px",
+                                borderRadius: "12px",
+                                border: "1px solid rgba(255, 255, 255, 0.2)",
+                                background: menuOpen ? "rgba(255, 152, 57, 0.22)" : "rgba(255, 255, 255, 0.07)",
+                                color: "#ffffff",
+                                fontSize: "20px",
+                                fontWeight: "bold",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: "pointer"
+                            }}
+                        >
+                            {menuOpen ? "✕" : "⋮"}
+                        </button>
+
+                        {menuOpen && (
+                            <div style={{
+                                position: "fixed",
+                                top: "68px",
+                                right: "14px",
+                                left: "14px",
+                                background: "rgba(13, 17, 23, 0.97)",
+                                backdropFilter: "blur(20px)",
+                                border: "1px solid rgba(255, 152, 57, 0.35)",
+                                borderRadius: "16px",
+                                padding: "14px",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "10px",
+                                zIndex: 9999,
+                                boxShadow: "0 20px 45px rgba(0, 0, 0, 0.85)"
+                            }}>
+                                <button
+                                    type="button"
+                                    onClick={handleSignIn}
+                                    style={{
+                                        width: "100%",
+                                        background: "rgba(255, 255, 255, 0.06)",
+                                        color: "#f8fafc",
+                                        border: "1px solid rgba(255, 255, 255, 0.2)",
+                                        padding: "12px",
+                                        borderRadius: "10px",
+                                        fontSize: "0.95rem",
+                                        fontWeight: "600",
+                                        cursor: "pointer"
+                                    }}
+                                >
+                                    Sign In
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleSignUp}
+                                    style={{
+                                        width: "100%",
+                                        background: "linear-gradient(135deg, #FF9839 0%, #f97316 100%)",
+                                        color: "#ffffff",
+                                        border: "none",
+                                        padding: "12px",
+                                        borderRadius: "10px",
+                                        fontSize: "0.95rem",
+                                        fontWeight: "700",
+                                        cursor: "pointer"
+                                    }}
+                                >
+                                    Sign Up
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </nav>
 
-            {/* 🚀 মেইন হিরো সেকশন */}
+            {/* মেইন হিরো সেকশন */}
             <div className="landingMainContainer" style={{
-                padding: "50px 6%",
+                padding: "40px 6%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                gap: "40px",
+                gap: "36px",
                 flexWrap: "wrap"
             }}>
-                <div className="heroContent" style={{ flex: "1 1 460px", maxWidth: "580px" }}>
+                <div className="heroContent" style={{ flex: "1 1 420px", maxWidth: "580px" }}>
                     <div style={{
                         display: "inline-block",
                         padding: "6px 14px",
@@ -125,24 +202,24 @@ export default function LandingPage() {
                         ✨ Smart Video Classroom &amp; AI X-Ray Mirror
                     </div>
 
-                    <h1 className="heroTitle" style={{ fontSize: "clamp(2.3rem, 4vw, 3.6rem)", lineHeight: 1.15, marginBottom: "20px" }}>
+                    <h1 className="heroTitle" style={{ fontSize: "clamp(2.1rem, 4vw, 3.6rem)", lineHeight: 1.15, marginBottom: "20px" }}>
                         <span className="gradientText" style={{ color: "#FF9839" }}>Connect</span> with your loved Ones
                     </h1>
 
-                    <p className="heroDescription" style={{ color: "#94a3b8", fontSize: "1.08rem", lineHeight: 1.7, marginBottom: "32px" }}>
+                    <p className="heroDescription" style={{ color: "#94a3b8", fontSize: "1.05rem", lineHeight: 1.7, marginBottom: "28px" }}>
                         Cover a distance by Patshala Video Call. Seamless, high-quality video communication, live AI X-Ray anatomy overlay, and instant PDF dialogue summaries for students and educators.
                     </p>
 
-                    <div className="ctaButtonWrapper" style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
+                    <div className="ctaButtonWrapper" style={{ display: "flex", gap: "14px", flexWrap: "wrap" }}>
                         <button
                             onClick={handleSignUp}
                             style={{
                                 background: "linear-gradient(135deg, #FF9839 0%, #ea580c 100%)",
                                 color: "#fff",
                                 border: "none",
-                                padding: "14px 32px",
+                                padding: "14px 30px",
                                 borderRadius: "12px",
-                                fontSize: "1.05rem",
+                                fontSize: "1rem",
                                 fontWeight: "700",
                                 cursor: "pointer",
                                 boxShadow: "0 10px 25px rgba(255, 152, 57, 0.35)"
@@ -157,9 +234,9 @@ export default function LandingPage() {
                                 background: "rgba(255, 255, 255, 0.05)",
                                 color: "#f8fafc",
                                 border: "1px solid rgba(255, 255, 255, 0.2)",
-                                padding: "14px 30px",
+                                padding: "14px 28px",
                                 borderRadius: "12px",
-                                fontSize: "1.05rem",
+                                fontSize: "1rem",
                                 fontWeight: "600",
                                 cursor: "pointer"
                             }}
@@ -168,13 +245,12 @@ export default function LandingPage() {
                         </button>
                     </div>
 
-                    {/* ৩টি মূল ফিচার হাইলাইট */}
                     <div style={{
                         display: "grid",
                         gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
                         gap: "14px",
-                        marginTop: "40px",
-                        paddingTop: "24px",
+                        marginTop: "36px",
+                        paddingTop: "22px",
                         borderTop: "1px solid rgba(255, 255, 255, 0.08)"
                     }}>
                         <div>
@@ -192,7 +268,7 @@ export default function LandingPage() {
                     </div>
                 </div>
 
-                <div className="heroImageWrapper" style={{ flex: "1 1 420px", display: "flex", justifyContent: "center" }}>
+                <div className="heroImageWrapper" style={{ flex: "1 1 360px", display: "flex", justifyContent: "center" }}>
                     <img
                         className="heroImage"
                         src="/mobile.png"
@@ -207,9 +283,9 @@ export default function LandingPage() {
                 </div>
             </div>
 
-            {/* 🦶 ফুটার */}
+            {/* ফুটার */}
             <footer className="landingFooter" style={{
-                padding: "20px",
+                padding: "18px",
                 textAlign: "center",
                 borderTop: "1px solid rgba(255, 255, 255, 0.07)",
                 color: "#64748b",

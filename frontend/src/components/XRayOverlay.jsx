@@ -7,7 +7,7 @@ import {
   FilesetResolver
 } from '@mediapipe/tasks-vision';
 
-// হাতের ২১টি জয়েন্টের হাড়ের সংযোগ
+// হাতের ২১টি জয়েন্টের হাড়ের সংযোগ
 const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],       // Thumb
   [0, 5], [5, 6], [6, 7], [7, 8],       // Index
@@ -17,22 +17,22 @@ const HAND_CONNECTIONS = [
   [5, 9], [9, 13], [13, 17]             // Metacarpals
 ];
 
-// মাথার খুলির চোয়াল, কপাল, নাক ও গালের হাড়ের সংযোগ
+// মাথার খুলির চোয়াল, কপাল, নাক ও গালের হাড়ের সংযোগ
 const SKULL_BONE_CONNECTIONS = [
-  // নিচের চোয়াল (Mandible - মুখ হাঁ করলে নিচে নামবে)
+  // নিচের চোয়াল (Mandible)
   [234, 93], [93, 132], [132, 58], [58, 172], [172, 136], [136, 150], [150, 149], [149, 176], [176, 148], [148, 152],
   [454, 323], [323, 361], [361, 288], [288, 397], [397, 365], [365, 379], [379, 378], [378, 400], [400, 377], [377, 152],
-  // কপালের হাড় (Frontal Bone)
+  // কপালের হাড় (Frontal Bone)
   [234, 127], [127, 162], [162, 21], [21, 54], [54, 103], [103, 67], [67, 109], [109, 10],
   [454, 356], [356, 389], [389, 251], [251, 284], [284, 332], [332, 297], [297, 338], [338, 10],
   // নাসাস্থি (Nasal Bridge)
   [168, 6], [6, 197], [197, 195], [195, 5], [5, 4], [4, 1],
-  // গালের হাড় ও ওপরের চোয়াল (Zygomatic & Maxilla)
+  // গালের হাড় ও ওপরের চোয়াল (Zygomatic & Maxilla)
   [234, 116], [116, 123], [123, 147], [147, 213], [213, 192], [192, 214], [214, 13],
   [454, 345], [345, 352], [352, 376], [376, 433], [433, 416], [416, 434], [434, 13]
 ];
 
-// ফুল বডি স্কেলিটনের হাড়ের সংযোগ
+// ফুল বডি স্কেলিটনের হাড়ের সংযোগ
 const BODY_CONNECTIONS = [
   [11, 12],             // Clavicle / Shoulders
   [11, 13], [13, 15],   // Left Arm
@@ -43,33 +43,14 @@ const BODY_CONNECTIONS = [
   [24, 26], [26, 28]    // Right Leg
 ];
 
-const ANATOMY_DETAILS = {
-  skull: [
-    { title: 'Frontal Bone (কপাল)', desc: 'মস্তিষ্কের সামনের অংশ (Frontal Lobe) সুরক্ষা দেয়।' },
-    { title: 'Orbit (অক্ষিকোটর)', desc: 'চোখ ও অপটিক নার্ভকে চারদিক থেকে রক্ষা করে।' },
-    { title: 'Zygomatic & Maxilla', desc: 'গালের উঁচু হাড় এবং ওপরের চোয়ালের গঠন তৈরি করে।' },
-    { title: 'Mandible (নিচের চোয়াল)', desc: 'খুলির একমাত্র নড়াচড়াযোগ্য হাড়, যা কথা বলা ও চিবানোয় কাজ করে।' }
-  ],
-  hand: [
-    { title: 'Thumb (বৃদ্ধাঙ্গুলি)', desc: '২টি Phalanges হাড় নিয়ে গঠিত, যা কোনো কিছু ধরতে সাহায্য করে।' },
-    { title: 'Index, Middle, Ring, Pinky', desc: 'প্রতিটি আঙুলে ৩টি করে Phalanges হাড় থাকে।' },
-    { title: 'Metacarpals (তালুর হাড়)', desc: '৫টি লম্বা হাড় যা হাতের তালুর মূল কাঠামো গঠন করে।' },
-    { title: 'Carpals (কব্জির হাড়)', desc: '৮টি ছোট হাড়ের সমষ্টি যা হাতের কব্জিকে নমনীয় রাখে।' }
-  ],
-  body: [
-    { title: 'Cranium & Cervical Spine', desc: 'মাথার খুলি ও ঘাড়ের ৭টি কশেরুকা যা মস্তিষ্ককে ধরে রাখে।' },
-    { title: 'Clavicle, Sternum & Ribcage', desc: 'বক্ষপিঞ্জর যা হৃৎপিণ্ড (Heart) ও ফুসফুসকে (Lungs) সুরক্ষা দেয়।' },
-    { title: 'Humerus, Radius & Ulna', desc: 'বাহুর ওপর ও নিচের হাড় যা কনুই ও হাত নাড়াতে সাহায্য করে।' },
-    { title: 'Pelvis, Femur & Tibia', desc: 'শরীরের ভর বহনকারী কোমর ও পায়ের দীর্ঘতম শক্তিশালী হাড়।' }
-  ]
-};
-
-export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombinedStream }) {
+export default function XRayOverlay({ isActive, mode, onSelectMode, sourceVideoRef, onCombinedStream }) {
   const overlay3DCanvasRef = useRef(null);
   const label2DCanvasRef = useRef(null);
   const compositeCanvasRef = useRef(null);
   const modeRef = useRef(mode);
+
   const [loadingText, setLoadingText] = useState('Initializing AI X-Ray...');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -89,9 +70,14 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
       ctx.clearRect(0, 0, width, height);
       if (!landmarks) return;
 
+      const isSmallScreen = width <= 600;
       ctx.save();
-      ctx.font = 'bold 12px "Segoe UI", Arial, sans-serif';
-      ctx.lineWidth = 1.8;
+      ctx.font = isSmallScreen
+        ? 'bold 10px "Segoe UI", Arial, sans-serif'
+        : 'bold 12px "Segoe UI", Arial, sans-serif';
+      ctx.lineWidth = isSmallScreen ? 1.4 : 1.8;
+
+      const scaleDx = isSmallScreen ? 0.55 : 1;
 
       const toScreen = (pt) => {
         const adjX = (pt.x - 0.5) * cropX + 0.5;
@@ -107,24 +93,24 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
 
       if (currentMode === 'skull') {
         callouts = [
-          { pt: toScreen(landmarks[10]), name: '1. Frontal Bone (কপালের হাড়)', dx: 110, dy: -35 },
-          { pt: toScreen(landmarks[33]), name: '2. Left Orbit (বাম চোখের কোটর)', dx: -195, dy: -22 },
-          { pt: toScreen(landmarks[263]), name: '3. Right Orbit (ডান চোখের কোটর)', dx: 115, dy: -12 },
-          { pt: toScreen(landmarks[1]), name: '4. Nasal Bone (নাসাস্থি)', dx: 120, dy: 12 },
-          { pt: toScreen(landmarks[234]), name: '5. Zygomatic Arch (গালের হাড়)', dx: -200, dy: 12 },
-          { pt: toScreen(landmarks[13]), name: '6. Maxilla (ওপরের চোয়াল)', dx: -195, dy: 42 },
-          { pt: toScreen(landmarks[152]), name: '7. Mandible (নিচের চোয়াল)', dx: 110, dy: 40 }
+          { pt: toScreen(landmarks[10]), name: '1. Frontal Bone (কপালের হাড়)', dx: 110 * scaleDx, dy: -35 },
+          { pt: toScreen(landmarks[33]), name: '2. Left Orbit (বাম চোখের কোটর)', dx: -195 * scaleDx, dy: -22 },
+          { pt: toScreen(landmarks[263]), name: '3. Right Orbit (ডান চোখের কোটর)', dx: 115 * scaleDx, dy: -12 },
+          { pt: toScreen(landmarks[1]), name: '4. Nasal Bone (নাসাস্থি)', dx: 120 * scaleDx, dy: 12 },
+          { pt: toScreen(landmarks[234]), name: '5. Zygomatic Arch (গালের হাড়)', dx: -200 * scaleDx, dy: 12 },
+          { pt: toScreen(landmarks[13]), name: '6. Maxilla (ওপরের চোয়াল)', dx: -195 * scaleDx, dy: 42 },
+          { pt: toScreen(landmarks[152]), name: '7. Mandible (নিচের চোয়াল)', dx: 110 * scaleDx, dy: 40 }
         ];
       } else if (currentMode === 'hand') {
         callouts = [
-          { pt: toScreen(landmarks[4]), name: '1. Thumb / Pollex (বৃদ্ধাঙ্গুলি)', dx: -185, dy: -15 },
-          { pt: toScreen(landmarks[8]), name: '2. Index Finger (তর্জনী)', dx: -145, dy: -52 },
-          { pt: toScreen(landmarks[12]), name: '3. Middle Finger (মধ্যমা)', dx: 10, dy: -62 },
-          { pt: toScreen(landmarks[16]), name: '4. Ring Finger (অনামিকা)', dx: 105, dy: -45 },
-          { pt: toScreen(landmarks[20]), name: '5. Pinky Finger (কনিষ্ঠা)', dx: 125, dy: -15 },
-          { pt: toScreen(landmarks[6]), name: '6. Proximal Phalanges (আঙুলের হাড়)', dx: -195, dy: 18 },
-          { pt: toScreen(landmarks[9]), name: '7. Metacarpals (তালুর হাড়)', dx: 125, dy: 20 },
-          { pt: toScreen(landmarks[0]), name: '8. Carpals (কব্জির হাড়)', dx: 115, dy: 50 }
+          { pt: toScreen(landmarks[4]), name: '1. Thumb / Pollex (বৃদ্ধাঙ্গুলি)', dx: -185 * scaleDx, dy: -15 },
+          { pt: toScreen(landmarks[8]), name: '2. Index Finger (তর্জনী)', dx: -145 * scaleDx, dy: -52 },
+          { pt: toScreen(landmarks[12]), name: '3. Middle Finger (মধ্যমা)', dx: 10 * scaleDx, dy: -62 },
+          { pt: toScreen(landmarks[16]), name: '4. Ring Finger (অনামিকা)', dx: 105 * scaleDx, dy: -45 },
+          { pt: toScreen(landmarks[20]), name: '5. Pinky Finger (কনিষ্ঠা)', dx: 125 * scaleDx, dy: -15 },
+          { pt: toScreen(landmarks[6]), name: '6. Proximal Phalanges (আঙুলের হাড়)', dx: -195 * scaleDx, dy: 18 },
+          { pt: toScreen(landmarks[9]), name: '7. Metacarpals (তালুর হাড়)', dx: 125 * scaleDx, dy: 20 },
+          { pt: toScreen(landmarks[0]), name: '8. Carpals (কব্জির হাড়)', dx: 115 * scaleDx, dy: 50 }
         ];
       } else if (currentMode === 'body') {
         const nose = toScreen(landmarks[0]);
@@ -169,22 +155,22 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
         };
 
         callouts = [
-          { pt: nose, name: '1. Cranium / Skull (মাথার খুলি)', dx: 95, dy: -32 },
-          { pt: neckPt, name: '2. Cervical Spine (ঘাড়ের কশেরুকা)', dx: 105, dy: -12 },
-          { pt: lShoulder, name: '3. Left Clavicle (বাম কণ্ঠাস্থি)', dx: 95, dy: -5 },
-          { pt: chestPt, name: '4. Sternum & Ribcage (বক্ষপিঞ্জর / পাঁজর)', dx: 105, dy: 8 },
-          { pt: lElbow, name: '5. Left Humerus (বাম বাহুর হাড়)', dx: 95, dy: 0 },
-          { pt: lWrist, name: '6. Radius & Ulna (সম্মুখ বাহু ও কব্জি)', dx: 95, dy: 8 },
-          { pt: lPinky, name: '7. Carpals & Phalanges (হাতের আঙুল)', dx: 90, dy: 18 },
-          { pt: lHip, name: '8. Pelvis / Hip Bone (শ্রোণিচক্র)', dx: 95, dy: 8 },
-          { pt: femurPt, name: '9. Femur (উরুর দীর্ঘ হাড়)', dx: 95, dy: 12 },
-          { pt: tibiaPt, name: '10. Tibia & Fibula (পায়ের নলার হাড়)', dx: 95, dy: 15 },
-          { pt: mouth, name: '11. Mandible (নিচের চোয়াল)', dx: -175, dy: -10 },
-          { pt: rShoulder, name: '12. Right Clavicle & Scapula (ডান কাঁধ)', dx: -185, dy: -12 },
-          { pt: rElbow, name: '13. Right Humerus (ডান বাহুর হাড়)', dx: -175, dy: 5 },
-          { pt: rWrist, name: '14. Right Radius & Ulna (ডান কব্জি)', dx: -180, dy: 18 },
-          { pt: spinePt, name: '15. Lumbar Spine (কোমরের মেরুদণ্ড)', dx: -185, dy: 12 },
-          { pt: rKnee, name: '16. Patella / Knee Joint (হাঁটুর মালাইচাকি)', dx: -185, dy: 15 }
+          { pt: nose, name: '1. Cranium / Skull (মাথার খুলি)', dx: 95 * scaleDx, dy: -32 },
+          { pt: neckPt, name: '2. Cervical Spine (ঘাড়ের কশেরুকা)', dx: 105 * scaleDx, dy: -12 },
+          { pt: lShoulder, name: '3. Left Clavicle (বাম কণ্ঠাস্থি)', dx: 95 * scaleDx, dy: -5 },
+          { pt: chestPt, name: '4. Sternum & Ribcage (বক্ষপিঞ্জর / পাঁজর)', dx: 105 * scaleDx, dy: 8 },
+          { pt: lElbow, name: '5. Left Humerus (বাম বাহুর হাড়)', dx: 95 * scaleDx, dy: 0 },
+          { pt: lWrist, name: '6. Radius & Ulna (সম্মুখ বাহু ও কব্জি)', dx: 95 * scaleDx, dy: 8 },
+          { pt: lPinky, name: '7. Carpals & Phalanges (হাতের আঙুল)', dx: 90 * scaleDx, dy: 18 },
+          { pt: lHip, name: '8. Pelvis / Hip Bone (শ্রোণিচক্র)', dx: 95 * scaleDx, dy: 8 },
+          { pt: femurPt, name: '9. Femur (উরুর দীর্ঘ হাড়)', dx: 95 * scaleDx, dy: 12 },
+          { pt: tibiaPt, name: '10. Tibia & Fibula (পায়ের নলার হাড়)', dx: 95 * scaleDx, dy: 15 },
+          { pt: mouth, name: '11. Mandible (নিচের চোয়াল)', dx: -175 * scaleDx, dy: -10 },
+          { pt: rShoulder, name: '12. Right Clavicle & Scapula (ডান কাঁধ)', dx: -185 * scaleDx, dy: -12 },
+          { pt: rElbow, name: '13. Right Humerus (ডান বাহুর হাড়)', dx: -175 * scaleDx, dy: 5 },
+          { pt: rWrist, name: '14. Right Radius & Ulna (ডান কব্জি)', dx: -180 * scaleDx, dy: 18 },
+          { pt: spinePt, name: '15. Lumbar Spine (কোমরের মেরুদণ্ড)', dx: -185 * scaleDx, dy: 12 },
+          { pt: rKnee, name: '16. Patella / Knee Joint (হাঁটুর মালাইচাকি)', dx: -185 * scaleDx, dy: 15 }
         ];
       }
 
@@ -192,42 +178,42 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
         if (!item.pt || item.pt.vis < 0.3) return;
 
         const { x, y } = item.pt;
-        const endX = Math.max(20, Math.min(width - 20, x + item.dx));
-        const endY = Math.max(22, Math.min(height - 22, y + item.dy));
+        const endX = Math.max(12, Math.min(width - 12, x + item.dx));
+        const endY = Math.max(20, Math.min(height - 20, y + item.dy));
 
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
-        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.arc(x, y, isSmallScreen ? 3.5 : 4.5, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
         ctx.beginPath();
-        ctx.arc(x, y, 8.5, 0, Math.PI * 2);
+        ctx.arc(x, y, isSmallScreen ? 6.5 : 8.5, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.strokeStyle = '#38bdf8';
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(endX, endY);
-        ctx.lineTo(endX + (item.dx >= 0 ? 14 : -14), endY);
+        ctx.lineTo(endX + (item.dx >= 0 ? 10 : -10), endY);
         ctx.stroke();
 
         const textWidth = ctx.measureText(item.name).width;
-        const boxW = textWidth + 12;
-        const boxH = 22;
-        let boxX = item.dx >= 0 ? endX + 16 : endX - boxW - 16;
-        boxX = Math.max(8, Math.min(width - boxW - 8, boxX));
-        const boxY = endY - 11;
+        const boxW = textWidth + 10;
+        const boxH = isSmallScreen ? 18 : 22;
+        let boxX = item.dx >= 0 ? endX + 12 : endX - boxW - 12;
+        boxX = Math.max(6, Math.min(width - boxW - 6, boxX));
+        const boxY = endY - boxH / 2;
 
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
         ctx.fillRect(boxX, boxY, boxW, boxH);
 
         ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1;
         ctx.strokeRect(boxX, boxY, boxW, boxH);
 
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(item.name, boxX + 6, endY + 4);
+        ctx.fillText(item.name, boxX + 5, endY + (isSmallScreen ? 3 : 4));
       });
 
       ctx.restore();
@@ -305,7 +291,7 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
           opacity: 0.88
         });
 
-        // --- ১. REAL-TIME 3D SKULL (মাথার সাথে ১০০% লক করা ও চোয়াল নড়াচড়াযোগ্য) ---
+        // --- ১. REAL-TIME 3D SKULL ---
         const skullGroup = new THREE.Group();
         const craniumDome = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 24), xrayMaterial);
         const leftOrbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 10, 24), xrayMaterial);
@@ -331,7 +317,7 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
         skullGroup.visible = false;
         scene.add(skullGroup);
 
-        // --- ২. HAND SKELETON (ভাঁজ করা ২১টি জয়েন্ট ও ২০টি হাড়) ---
+        // --- ২. HAND SKELETON ---
         const handGroups = [0, 1].map(() => {
           const group = new THREE.Group();
           const joints = Array.from({ length: 21 }, () => {
@@ -435,7 +421,6 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
             handGroups.forEach((hg) => (hg.group.visible = false));
             fullBodyGroup.visible = false;
 
-            // ================= ১. SKULL MODE (মাথার জায়গায় নিখুঁতভাবে বসা ও মুভমেন্ট) =================
             if (currentMode === 'skull' && faceLandmarker) {
               const res = faceLandmarker.detectForVideo(video, now);
               if (res.faceLandmarks?.length > 0) {
@@ -448,14 +433,12 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
                 const headH = worldPts[10].distanceTo(worldPts[152]);
                 const headW = worldPts[234].distanceTo(worldPts[454]);
 
-                // মাথার খুলির ওপরের অংশ (Cranium) কপালের ওপরে সঠিকভাবে বসানো
                 const browCenter = worldPts[168];
                 const topHead = worldPts[10];
                 const upDir = new THREE.Vector3().subVectors(topHead, browCenter).normalize();
                 craniumDome.position.copy(topHead).addScaledVector(upDir, headH * 0.14);
                 craniumDome.scale.set(headW * 1.02, headH * 0.68, headW * 0.95);
 
-                // চোখের কোটর (Left & Right Orbits)
                 const leftEye = worldPts[159].clone().lerp(worldPts[145], 0.5);
                 const rightEye = worldPts[386].clone().lerp(worldPts[374], 0.5);
                 const orbitScale = headW * 0.85;
@@ -464,17 +447,14 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
                 rightOrbitRing.position.copy(rightEye);
                 rightOrbitRing.scale.setScalar(orbitScale);
 
-                // নাসাস্থি (Nasal Bridge)
                 nasalCone.position.copy(worldPts[195]);
                 nasalCone.scale.setScalar(headW * 0.85);
 
-                // ওপরের ও নিচের দাঁতের পাটি (মুখ হাঁ করলে চোয়াল আলাদা হবে)
                 upperTeeth.position.copy(worldPts[13]);
                 upperTeeth.scale.setScalar(headW * 0.9);
                 lowerTeeth.position.copy(worldPts[14]);
                 lowerTeeth.scale.setScalar(headW * 0.9);
 
-                // চোয়াল ও গালের হাড়ের সংযোগ
                 SKULL_BONE_CONNECTIONS.forEach(([s, e], idx) => {
                   const p1 = worldPts[s];
                   const p2 = worldPts[e];
@@ -487,7 +467,6 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
               }
             }
 
-            // ================= ২. HAND MODE (হাতের সাথে ভাঁজ করা কঙ্কাল) =================
             if (currentMode === 'hand' && handLandmarker) {
               const res = handLandmarker.detectForVideo(video, now);
               if (res.landmarks?.length > 0) {
@@ -514,7 +493,6 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
               }
             }
 
-            // ================= ৩. FULL BODY SKELETON MODE =================
             if (currentMode === 'body' && poseLandmarker) {
               const res = poseLandmarker.detectForVideo(video, now);
               if (res.landmarks?.length > 0) {
@@ -571,7 +549,6 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
 
             renderer.render(scene, camera);
 
-            // তিনটি মোডেই দাগ টেনে টেনে হাড়ের নাম আঁকা
             const ctx2D = canvas2D.getContext('2d');
             drawCalloutLines(ctx2D, activeLandmarks, currentMode, cw, ch, cropX, cropY);
 
@@ -592,7 +569,7 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
         renderLoop();
       } catch (err) {
         console.error('XRay Initialization Error:', err);
-        setLoadingText('AI X-Ray Load Failed');
+        setLoadingText('X-Ray Load Failed');
       }
     };
 
@@ -609,15 +586,20 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
 
   if (!isActive) return null;
 
-  const detailsList = ANATOMY_DETAILS[mode] || [];
+  const modeOptions = [
+    { id: 'skull', label: 'Skull X-Ray' },
+    { id: 'hand', label: 'Hand X-Ray' },
+    { id: 'body', label: 'Full Body Skeleton' }
+  ];
 
   return (
     <>
       {loadingText && (
         <div style={{
-          position: 'absolute', top: '25px', left: '50%', transform: 'translateX(-50%)', zIndex: 50,
+          position: 'fixed', top: '62px', left: '50%', transform: 'translateX(-50%)', zIndex: 55,
           background: 'rgba(15, 23, 42, 0.92)', color: '#38bdf8',
-          padding: '8px 18px', borderRadius: '10px', fontSize: '13px', border: '1px solid #38bdf8'
+          padding: '6px 14px', borderRadius: '10px', fontSize: '12px', border: '1px solid #38bdf8',
+          whiteSpace: 'nowrap'
         }}>
           {loadingText}
         </div>
@@ -651,42 +633,81 @@ export default function XRayOverlay({ isActive, mode, sourceVideoRef, onCombined
         }}
       />
 
-      {/* ৩. বাম পাশে ডিটেইলস অ্যানাটমি তথ্য কার্ড */}
-      <div style={{
-        position: 'absolute',
-        top: '24px',
-        left: '24px',
-        width: '285px',
-        background: 'rgba(9, 13, 26, 0.84)',
-        backdropFilter: 'blur(14px)',
-        border: '1px solid rgba(56, 189, 248, 0.45)',
-        borderRadius: '16px',
-        padding: '15px',
-        color: '#f8fafc',
-        zIndex: 25,
-        boxShadow: '0 10px 30px rgba(0, 0, 0, 0.6)'
-      }}>
-        <div style={{ marginBottom: '10px', borderBottom: '1px solid rgba(56,189,248,0.25)', paddingBottom: '8px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', letterSpacing: '1px', color: '#38bdf8' }}>
-            AI X-RAY ANATOMY • {mode.toUpperCase()}
-          </span>
-        </div>
+      {/* ৩. থ্রি-ডট (⋮) বাটন ও ড্রপডাউন মেনু (Skull / Hand / Full Body Skeleton সুইচ করার জন্য) */}
+      <div style={{ position: 'fixed', top: '62px', right: '14px', zIndex: 60 }}>
+        <button
+          type="button"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          title="X-Ray Modes"
+          style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '50%',
+            border: '1px solid rgba(56, 189, 248, 0.6)',
+            background: menuOpen ? '#0284c7' : 'rgba(9, 13, 26, 0.92)',
+            color: '#f8fafc',
+            fontSize: '20px',
+            fontWeight: 'bold',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.7)',
+            touchAction: 'manipulation'
+          }}
+        >
+          {menuOpen ? '✕' : '⋮'}
+        </button>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-          {detailsList.map((item, idx) => (
-            <div key={idx} style={{ background: 'rgba(56, 189, 248, 0.08)', padding: '8px 10px', borderRadius: '10px', borderLeft: '3px solid #38bdf8' }}>
-              <div style={{ fontSize: '12px', fontWeight: '700', color: '#7dd3fc', marginBottom: '2px' }}>
-                {item.title}
-              </div>
-              <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: '1.35' }}>
-                {item.desc}
-              </div>
-            </div>
-          ))}
-        </div>
+        {menuOpen && (
+          <div style={{
+            position: 'absolute',
+            top: '48px',
+            right: 0,
+            minWidth: '185px',
+            background: 'rgba(9, 13, 26, 0.95)',
+            backdropFilter: 'blur(14px)',
+            WebkitBackdropFilter: 'blur(14px)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
+            borderRadius: '12px',
+            padding: '6px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '5px',
+            boxShadow: '0 12px 30px rgba(0, 0, 0, 0.8)'
+          }}>
+            {modeOptions.map((opt) => {
+              const active = mode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    if (onSelectMode) onSelectMode(opt.id);
+                    setMenuOpen(false);
+                  }}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    border: active ? '1px solid #38bdf8' : '1px solid transparent',
+                    background: active ? 'rgba(56, 189, 248, 0.22)' : 'transparent',
+                    color: active ? '#7dd3fc' : '#e2e8f0',
+                    fontSize: '13px',
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {active ? `✓ ${opt.label}` : opt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* ৪. WebRTC স্ট্রিমিংয়ের হিডেন কম্বাইন্ড ক্যানভাস */}
+      {/* ৪. WebRTC স্ট্রিমিংয়ের হিডেন কম্বাইন্ড ক্যানভাস */}
       <canvas ref={compositeCanvasRef} width={1280} height={720} style={{ display: 'none' }} />
     </>
   );

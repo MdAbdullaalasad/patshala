@@ -1,74 +1,71 @@
-/* মেইন মিটিং রুম কন্টেইনার */
+/* মেইন মিটিং রুম কন্টেইনার (মোবাইল ও ডেস্কটপ ডাইনামিক হাইট) */
 .meetVideoContainer {
     position: relative;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     background: radial-gradient(circle at center, #111827 0%, #030712 100%);
     overflow: hidden;
     display: flex;
 }
 
-/* অপোনেন্ট / রিমোট ভিডিও গ্রিড (স্ক্রিন জুড়ে বড় থাকবে) */
-.conferenceView {
-    flex: 1;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 15px;
-    padding: 20px 20px 90px 20px;
-    box-sizing: border-box;
-}
-
-.conferenceView > div {
-    flex: 1;
-    width: 100%;
-    height: 100%;
-    max-width: 100%;
-    max-height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    border-radius: 18px;
-    overflow: hidden;
-    background: #1f2937;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.conferenceView video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 18px;
-}
-
-/* নিজের ভিডিও (ফ্লোটিং পিকচার-ইন-পিকচার) */
-.meetUserVideo {
+/* ওপরের স্ট্যাটাস ব্যাজ */
+.statusHud {
     position: absolute;
-    bottom: 95px;
-    right: 25px;
-    width: 280px;
-    height: 175px;
+    top: 16px;
+    left: 20px;
+    z-index: 40;
+    background: rgba(9, 13, 26, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 12px;
+    padding: 8px 14px;
+    max-width: calc(100vw - 40px);
+    color: #e2e8f0;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* কোণার ছোট PiP ভিডিও বক্স (ডেস্কটপ, ট্যাব ও মোবাইলে আলাদা মাপ) */
+.pipVideoBox {
+    position: absolute;
+    bottom: 92px;
+    right: 22px;
+    width: 260px;
+    height: 165px;
     border-radius: 16px;
-    object-fit: cover;
-    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
-    border: 2px solid #FF9839;
-    z-index: 20;
-    background: #111827;
-    transform: scaleX(-1);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    z-index: 25;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+    background: #0f172a;
+    transition: all 0.25s ease;
 }
 
-.meetUserVideo:hover {
-    transform: scaleX(-1) scale(1.04);
+/* X-Ray মোড সুইচ বাটন বার */
+.xrayToolbar {
+    position: absolute;
+    top: 68px;
+    right: 22px;
+    z-index: 35;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(9, 13, 26, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
 }
 
-/* নিচের কন্ট্রোল বার (গ্লাসফোর্মিজম ফ্লোটিং বার - ডেস্কটপ ও মোবাইল রেসপন্সিভ) */
+/* নিচের কন্ট্রোল বার (গ্লাসফোর্মিজম ফ্লোটিং বার) */
 .buttonContainers {
     position: fixed;
-    bottom: 20px;
+    bottom: env(safe-area-inset-bottom, 18px);
+    margin-bottom: 14px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -81,7 +78,7 @@
     padding: 10px 22px;
     border-radius: 40px;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
     z-index: 9999;
     touch-action: manipulation;
 }
@@ -117,19 +114,19 @@
 /* আধুনিক ডার্ক চ্যাট সাইডবার */
 .chatRoom {
     position: fixed;
-    top: 20px;
-    right: 20px;
+    top: 16px;
+    right: 16px;
     width: 360px;
-    height: calc(100vh - 125px);
-    background: rgba(17, 24, 39, 0.94);
+    height: calc(100dvh - 115px);
+    background: rgba(17, 24, 39, 0.95);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
     z-index: 9998;
     overflow: hidden;
-    animation: slideIn 0.3s ease forwards;
+    animation: slideIn 0.25s ease forwards;
 }
 
 @keyframes slideIn {
@@ -144,7 +141,7 @@
 }
 
 .chatHeader {
-    padding: 16px 20px;
+    padding: 14px 18px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     justify-content: space-between;
@@ -153,7 +150,7 @@
 
 .chatHeader h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     font-weight: 700;
     color: #f9fafb;
 }
@@ -161,29 +158,29 @@
 .chattingDisplay {
     flex: 1;
     overflow-y: auto;
-    padding: 16px;
+    padding: 14px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
 .messageItem {
     background: rgba(255, 255, 255, 0.05);
-    padding: 10px 14px;
+    padding: 9px 12px;
     border-radius: 12px;
     border-left: 3px solid #FF9839;
 }
 
 .senderName {
-    margin: 0 0 4px 0;
-    font-size: 0.8rem;
+    margin: 0 0 3px 0;
+    font-size: 0.78rem;
     font-weight: 700;
     color: #FF9839;
 }
 
 .messageText {
     margin: 0;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     color: #e5e7eb;
     word-break: break-word;
 }
@@ -191,17 +188,16 @@
 .noMessages {
     color: #6b7280;
     text-align: center;
-    margin-top: auto;
-    margin-bottom: auto;
+    margin: auto;
     font-size: 0.9rem;
 }
 
 .chattingArea {
-    padding: 14px;
+    padding: 12px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     gap: 8px;
-    background: rgba(0, 0, 0, 0.2);
+    background: rgba(0, 0, 0, 0.25);
 }
 
 .sendBtn {
@@ -210,19 +206,59 @@
     font-weight: 600 !important;
     text-transform: none !important;
     border-radius: 10px !important;
-    padding: 0 18px !important;
+    padding: 0 16px !important;
 }
 
-.sendBtn:hover {
-    background: #e0852e !important;
+/* ==========================================
+   TABLET RESPONSIVE (max-width: 1024px)
+   ========================================== */
+@media (max-width: 1024px) {
+    .pipVideoBox {
+        width: 200px;
+        height: 130px;
+        bottom: 88px;
+        right: 16px;
+    }
+
+    .chatRoom {
+        width: 320px;
+    }
 }
 
-/* মোবাইল রেসপন্সিভ ফিক্স */
+/* ==========================================
+   MOBILE RESPONSIVE (max-width: 768px)
+   ========================================== */
 @media (max-width: 768px) {
-    .buttonContainers {
-        bottom: 16px;
+    .statusHud {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        max-width: calc(100vw - 20px);
+        padding: 6px 10px;
+        font-size: 11px;
+    }
+
+    .pipVideoBox {
+        width: 115px;
+        height: 155px;
+        bottom: 78px;
+        right: 12px;
+        border-radius: 12px;
+    }
+
+    .xrayToolbar {
+        top: 52px;
+        left: 10px;
+        right: 10px;
+        justify-content: center;
+        padding: 6px 8px;
         gap: 6px;
-        padding: 8px 12px;
+    }
+
+    .buttonContainers {
+        margin-bottom: 10px;
+        gap: 6px;
+        padding: 7px 12px;
         max-width: 96vw;
         width: max-content;
     }
@@ -233,25 +269,39 @@
 
     .controlBtn svg,
     .endCallBtn svg {
-        font-size: 1.25rem !important;
+        font-size: 1.2rem !important;
     }
 
     .endCallBtn {
-        padding: 8px 14px !important;
-    }
-
-    .meetUserVideo {
-        width: 140px;
-        height: 95px;
-        bottom: 85px;
-        right: 15px;
+        padding: 8px 13px !important;
     }
 
     .chatRoom {
-        width: calc(100vw - 24px);
-        right: 12px;
-        left: 12px;
-        top: 12px;
-        height: calc(100vh - 105px);
+        width: calc(100vw - 20px);
+        left: 10px;
+        right: 10px;
+        top: 10px;
+        height: calc(100dvh - 88px);
+    }
+}
+
+/* ==========================================
+   EXTRA SMALL MOBILE (max-width: 380px)
+   ========================================== */
+@media (max-width: 380px) {
+    .buttonContainers {
+        gap: 4px;
+        padding: 6px 8px;
+    }
+
+    .controlBtn {
+        padding: 6px !important;
+    }
+
+    .pipVideoBox {
+        width: 96px;
+        height: 132px;
+        bottom: 72px;
+        right: 10px;
     }
 }

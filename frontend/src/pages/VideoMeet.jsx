@@ -578,7 +578,6 @@ export default function VideoMeetComponent() {
                 }
             }
 
-            // শুরুতে মাইক না থাকলে নতুন করে চালু করা
             const newAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const newAudioTrack = newAudioStream.getAudioTracks()[0];
 
@@ -863,33 +862,34 @@ export default function VideoMeetComponent() {
         <div>
             {askForUsername === true ? (
                 <div style={{
-                    minHeight: "100vh",
+                    minHeight: "100dvh",
                     background: "radial-gradient(circle at center, #111827 0%, #030712 100%)",
                     display: "flex",
                     justifyContent: "center",
                     alignItems: "center",
-                    color: "white"
+                    color: "white",
+                    padding: "16px"
                 }}>
                     <div style={{
                         background: "rgba(255, 255, 255, 0.04)",
                         backdropFilter: "blur(20px)",
                         border: "1px solid rgba(255, 255, 255, 0.1)",
-                        padding: "40px",
+                        padding: "24px",
                         borderRadius: "24px",
                         textAlign: "center",
-                        maxWidth: "460px",
-                        width: "90%",
+                        maxWidth: "440px",
+                        width: "100%",
                         boxShadow: "0 20px 40px rgba(0,0,0,0.5)"
                     }}>
                         <h2 style={{ marginBottom: "8px", fontWeight: "700" }}>
                             {isGuestUser ? "Join Meeting as Guest" : "Enter into Lobby"}
                         </h2>
                         {isGuestUser && (
-                            <p style={{ color: "#94a3b8", fontSize: "0.85rem", marginBottom: "18px" }}>
+                            <p style={{ color: "#94a3b8", fontSize: "0.85rem", marginBottom: "14px" }}>
                                 Guest mode • Exit or Back returns directly to Landing Page
                             </p>
                         )}
-                        <div style={{ width: "100%", height: "240px", borderRadius: "16px", overflow: "hidden", marginBottom: "14px", background: "#000", position: "relative" }}>
+                        <div style={{ width: "100%", height: "200px", borderRadius: "16px", overflow: "hidden", marginBottom: "14px", background: "#000", position: "relative" }}>
                             <video
                                 ref={bindLocalVideoElement}
                                 autoPlay
@@ -941,7 +941,7 @@ export default function VideoMeetComponent() {
                             onClick={connect}
                             sx={{
                                 bgcolor: "#FF9839",
-                                py: 1.4,
+                                py: 1.3,
                                 borderRadius: "12px",
                                 fontWeight: "700",
                                 fontSize: "1rem",
@@ -955,23 +955,7 @@ export default function VideoMeetComponent() {
                 </div>
             ) : (
                 <div className={styles.meetVideoContainer} style={{ display: 'block', position: 'relative' }}>
-                    <div style={{
-                        position: 'absolute',
-                        top: '20px',
-                        left: '24px',
-                        zIndex: 40,
-                        background: 'rgba(9, 13, 26, 0.88)',
-                        backdropFilter: 'blur(12px)',
-                        border: '1px solid rgba(56, 189, 248, 0.45)',
-                        borderRadius: '12px',
-                        padding: '8px 14px',
-                        maxWidth: '520px',
-                        color: '#e2e8f0',
-                        fontSize: '13px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px'
-                    }}>
+                    <div className={styles.statusHud}>
                         <span style={{
                             width: '10px',
                             height: '10px',
@@ -1057,30 +1041,19 @@ export default function VideoMeetComponent() {
                             <XRayOverlay
                                 isActive={xrayActive}
                                 mode={xrayMode}
+                                onSelectMode={setXrayMode}
                                 sourceVideoRef={localVideoref}
                                 onCombinedStream={handleXRayStreamReady}
                             />
                         )}
                     </div>
 
-                    {/* কোণার ছোট PiP ভিডিও */}
+                    {/* কোণার ছোট PiP ভিডিও (রেসপন্সিভ ক্লাসসহ) */}
                     {isRemoteOnMainStage ? (
                         <div
+                            className={styles.pipVideoBox}
                             onClick={() => setFocusedTarget('self')}
-                            style={{
-                                position: 'absolute',
-                                bottom: '95px',
-                                right: '25px',
-                                width: '270px',
-                                height: '170px',
-                                borderRadius: '16px',
-                                overflow: 'hidden',
-                                zIndex: 25,
-                                border: '2px solid #FF9839',
-                                boxShadow: '0 10px 30px rgba(0,0,0,0.7)',
-                                background: '#0f172a',
-                                cursor: 'pointer'
-                            }}
+                            style={{ border: '2px solid #FF9839', cursor: 'pointer' }}
                         >
                             <video
                                 ref={bindLocalVideoElement}
@@ -1099,24 +1072,16 @@ export default function VideoMeetComponent() {
                         pipRemoteVideos.map((v, idx) => (
                             <div
                                 key={v.socketId}
+                                className={styles.pipVideoBox}
                                 onClick={() => {
                                     if (!screen && !xrayActive) {
                                         setFocusedTarget(v.socketId);
                                     }
                                 }}
                                 style={{
-                                    position: 'absolute',
-                                    bottom: `${95 + idx * 185}px`,
-                                    right: '25px',
-                                    width: '270px',
-                                    height: '170px',
-                                    borderRadius: '16px',
-                                    overflow: 'hidden',
-                                    zIndex: 25,
                                     border: '2px solid #38bdf8',
-                                    boxShadow: '0 10px 30px rgba(0,0,0,0.7)',
-                                    background: '#0f172a',
-                                    cursor: !screen && !xrayActive ? 'pointer' : 'default'
+                                    cursor: !screen && !xrayActive ? 'pointer' : 'default',
+                                    marginBottom: idx > 0 ? `${idx * 145}px` : 0
                                 }}
                             >
                                 <video
@@ -1137,42 +1102,7 @@ export default function VideoMeetComponent() {
                         ))
                     )}
 
-                    {/* X-Ray মোড সুইচ বাটন */}
-                    {xrayActive && (
-                        <div style={{
-                            position: 'absolute', top: '24px', right: showModal ? '400px' : '25px', zIndex: 35,
-                            display: 'flex', gap: '8px', background: 'rgba(9, 13, 26, 0.88)',
-                            backdropFilter: 'blur(12px)', padding: '8px 12px', borderRadius: '12px',
-                            border: '1px solid rgba(56, 189, 248, 0.45)', transition: 'right 0.3s ease'
-                        }}>
-                            <Button
-                                size="small"
-                                variant={xrayMode === 'skull' ? 'contained' : 'outlined'}
-                                onClick={() => setXrayMode('skull')}
-                                sx={{ fontSize: '12px', textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Skull X-Ray
-                            </Button>
-                            <Button
-                                size="small"
-                                variant={xrayMode === 'hand' ? 'contained' : 'outlined'}
-                                onClick={() => setXrayMode('hand')}
-                                sx={{ fontSize: '12px', textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Hand X-Ray
-                            </Button>
-                            <Button
-                                size="small"
-                                variant={xrayMode === 'body' ? 'contained' : 'outlined'}
-                                onClick={() => setXrayMode('body')}
-                                sx={{ fontSize: '12px', textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Full Body Skeleton
-                            </Button>
-                        </div>
-                    )}
-
-                    {/* চ্যাট উইন্ডো (মেসেজ বাটন চাপলে খুলবে, আবার চাপলে বা ✕ চাপলে বন্ধ হবে) */}
+                    {/* চ্যাট উইন্ডো */}
                     {showModal && (
                         <div className={styles.chatRoom}>
                             <div className={styles.chatContainer}>
@@ -1225,9 +1155,8 @@ export default function VideoMeetComponent() {
                         </div>
                     )}
 
-                    {/* নিচের কন্ট্রোল বাটনবার (পিসি ও মোবাইল উভয়ের জন্য সব বাটন দৃশ্যমান ও অন/অফ সক্রিয়) */}
+                    {/* নিচের কন্ট্রোল বাটনবার (পিসি ও মোবাইল উভয়ের জন্য সব বাটন দৃশ্যমান ও সক্রিয়) */}
                     <div className={styles.buttonContainers}>
-                        {/* ১. ভিডিও অন/অফ */}
                         <IconButton
                             type="button"
                             className={styles.controlBtn}
@@ -1237,7 +1166,6 @@ export default function VideoMeetComponent() {
                             {video ? <VideocamIcon /> : <VideocamOffIcon sx={{ color: "#ef4444" }} />}
                         </IconButton>
 
-                        {/* ২. সাউন্ড / মাইক অন/অফ */}
                         <IconButton
                             type="button"
                             className={styles.controlBtn}
@@ -1247,7 +1175,6 @@ export default function VideoMeetComponent() {
                             {audio ? <MicIcon /> : <MicOffIcon sx={{ color: "#ef4444" }} />}
                         </IconButton>
 
-                        {/* ৩. স্ক্রিন শেয়ার বাটন (মোবাইলেও আর গায়েব হবে না) */}
                         <IconButton
                             type="button"
                             className={styles.controlBtn}
@@ -1257,7 +1184,6 @@ export default function VideoMeetComponent() {
                             {screen ? <StopScreenShareIcon sx={{ color: "#FF9839" }} /> : <ScreenShareIcon />}
                         </IconButton>
 
-                        {/* ৪. AI X-Ray (মানুষের চিহ্ন) অন/অফ */}
                         <IconButton
                             type="button"
                             className={styles.controlBtn}
@@ -1268,7 +1194,6 @@ export default function VideoMeetComponent() {
                             <AccessibilityNewIcon sx={{ color: xrayActive ? "#38bdf8" : "inherit" }} />
                         </IconButton>
 
-                        {/* ৫. মেসেজ বক্স ওপেন/ক্লোজ */}
                         <Badge badgeContent={newMessages} color="primary">
                             <IconButton
                                 type="button"
@@ -1283,7 +1208,6 @@ export default function VideoMeetComponent() {
                             </IconButton>
                         </Badge>
 
-                        {/* ৬. কল এন্ড / শাটডাউন বাটন */}
                         <IconButton type="button" className={styles.endCallBtn} onClick={handleEndCall}>
                             <CallEndIcon />
                         </IconButton>
