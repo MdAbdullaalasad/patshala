@@ -579,4 +579,32 @@ img, video, canvas {
   .heroHeading {
     font-size: 1.45rem;
   }
+
+  /* ==========================================
+   EXTRA SMALL MOBILE (max-width: 480px)
+   ========================================== */
+@media (max-width: 480px) {
+  .landingPageContainer nav,
+  .navBar {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    text-align: left !important;
+    padding: 0.85rem 1rem !important;
+  }
+
+  .navlist,
+  .navActions {
+    justify-content: flex-end;
+    width: auto;
+  }
+
+  .heroTitle {
+    font-size: 1.8rem;
+  }
+
+  .heroHeading {
+    font-size: 1.45rem;
+  }
+}
 }
