@@ -8,7 +8,7 @@
     display: flex;
 }
 
-/* অপোনেন্ট / রিমোট ভিডিও গ্রিড (স্ক্রিন জুড়ে বড় থাকবে) */
+/* অপোনেন্ট / রিমোট ভিডিও গ্রিড (স্ক্রিন জুড়ে বড় থাকবে) */
 .conferenceView {
     flex: 1;
     width: 100%;
@@ -40,24 +40,24 @@
 .conferenceView video {
     width: 100%;
     height: 100%;
-    object-fit: cover; /* পুরো স্ক্রিন সুন্দরভাবে ফিল করবে */
+    object-fit: cover;
     border-radius: 18px;
 }
 
-/* নিজের ভিডিও (অনেক বড় এবং ফ্লোটিং পিকচার-ইন-পিকচার) */
+/* নিজের ভিডিও (ফ্লোটিং পিকচার-ইন-পিকচার) */
 .meetUserVideo {
     position: absolute;
     bottom: 95px;
     right: 25px;
-    width: 280px;  /* আগের চেয়ে অনেক বড় */
-    height: 175px; /* রেশিও অনুযায়ী বড় */
+    width: 280px;
+    height: 175px;
     border-radius: 16px;
     object-fit: cover;
     box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
-    border: 2px solid #FF9839; /* প্রিমিয়াম অরেঞ্জ বর্ডার */
+    border: 2px solid #FF9839;
     z-index: 20;
     background: #111827;
-    transform: scaleX(-1); /* আয়নার মতো ফ্লিপ */
+    transform: scaleX(-1);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -65,30 +65,33 @@
     transform: scaleX(-1) scale(1.04);
 }
 
-/* নিচের কন্ট্রোল বার (গ্লাসফোর্মিজম ফ্লোটিং বার) */
+/* নিচের কন্ট্রোল বার (গ্লাসফোর্মিজম ফ্লোটিং বার - ডেস্কটপ ও মোবাইল রেসপন্সিভ) */
 .buttonContainers {
-    position: absolute;
+    position: fixed;
     bottom: 20px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 16px;
-    background: rgba(17, 24, 39, 0.85);
+    justify-content: center;
+    gap: 14px;
+    background: rgba(17, 24, 39, 0.92);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    padding: 10px 24px;
+    padding: 10px 22px;
     border-radius: 40px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-    z-index: 50;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    z-index: 9999;
+    touch-action: manipulation;
 }
 
 .controlBtn {
     background: rgba(255, 255, 255, 0.08) !important;
     color: #ffffff !important;
-    padding: 12px !important;
+    padding: 11px !important;
     transition: all 0.2s ease !important;
+    touch-action: manipulation;
 }
 
 .controlBtn:hover {
@@ -99,9 +102,10 @@
 .endCallBtn {
     background: #ef4444 !important;
     color: #ffffff !important;
-    padding: 12px 20px !important;
+    padding: 11px 18px !important;
     border-radius: 28px !important;
     transition: all 0.2s ease !important;
+    touch-action: manipulation;
 }
 
 .endCallBtn:hover {
@@ -112,18 +116,18 @@
 
 /* আধুনিক ডার্ক চ্যাট সাইডবার */
 .chatRoom {
-    position: absolute;
+    position: fixed;
     top: 20px;
     right: 20px;
     width: 360px;
     height: calc(100vh - 125px);
-    background: rgba(17, 24, 39, 0.92);
+    background: rgba(17, 24, 39, 0.94);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    z-index: 30;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+    z-index: 9998;
     overflow: hidden;
     animation: slideIn 0.3s ease forwards;
 }
@@ -213,18 +217,41 @@
     background: #e0852e !important;
 }
 
-/* রেসপন্সিভ */
+/* মোবাইল রেসপন্সিভ ফিক্স */
 @media (max-width: 768px) {
+    .buttonContainers {
+        bottom: 16px;
+        gap: 6px;
+        padding: 8px 12px;
+        max-width: 96vw;
+        width: max-content;
+    }
+
+    .controlBtn {
+        padding: 8px !important;
+    }
+
+    .controlBtn svg,
+    .endCallBtn svg {
+        font-size: 1.25rem !important;
+    }
+
+    .endCallBtn {
+        padding: 8px 14px !important;
+    }
+
     .meetUserVideo {
         width: 140px;
         height: 95px;
         bottom: 85px;
         right: 15px;
     }
+
     .chatRoom {
-        width: calc(100vw - 30px);
-        right: 15px;
-        top: 15px;
-        height: calc(100vh - 120px);
+        width: calc(100vw - 24px);
+        right: 12px;
+        left: 12px;
+        top: 12px;
+        height: calc(100vh - 105px);
     }
 }

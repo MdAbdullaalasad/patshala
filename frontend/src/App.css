@@ -1,4 +1,23 @@
 /* ==========================================
+   GLOBAL RESPONSIVE RESET
+   ========================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root, .App {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+img, video, canvas {
+  max-width: 100%;
+}
+
+/* ==========================================
    LANDING PAGE HERO STYLES
    ========================================== */
 
@@ -26,6 +45,7 @@
   position: sticky;
   top: 0;
   z-index: 100;
+  gap: 12px;
 }
 
 /* ব্র্যান্ড লোগো হেডার */
@@ -57,7 +77,8 @@
 .navlist {
   display: flex;
   align-items: center;
-  gap: 2rem;
+  gap: 1.2rem;
+  flex-wrap: wrap;
 }
 
 .navItem {
@@ -105,7 +126,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 2rem 5rem;
+  padding: 2.5rem 5rem;
   gap: 3rem;
   max-width: 1400px;
   margin: 0 auto;
@@ -133,14 +154,26 @@
 }
 
 .heroDescription {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   color: #94a3b8;
-  line-height: 1.6;
+  line-height: 1.65;
   margin-bottom: 2.2rem;
 }
 
 /* কল-টু-অ্যাকশন (CTA) বাটন */
 .ctaButtonWrapper {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ctaLink {
+  text-decoration: none;
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.4px;
   display: inline-block;
   background: linear-gradient(135deg, #FF9839 0%, #e07b18 100%);
   padding: 0.9rem 2.2rem;
@@ -149,18 +182,9 @@
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.ctaButtonWrapper:hover {
+.ctaLink:hover {
   transform: translateY(-3px);
   box-shadow: 0 15px 30px rgba(255, 152, 57, 0.5);
-}
-
-.ctaLink {
-  text-decoration: none;
-  color: #ffffff;
-  font-size: 1.15rem;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  display: block;
 }
 
 /* ডান পাশের ইমেজ ভিউ */
@@ -173,7 +197,7 @@
 }
 
 .heroImage {
-  max-height: 65vh;
+  max-height: 62vh;
   width: auto;
   max-width: 100%;
   object-fit: contain;
@@ -181,69 +205,12 @@
   animation: floatImage 4s ease-in-out infinite;
 }
 
-/* ছবির জন্য সফট ফ্ল্যাটিং অ্যানিমেশন */
 @keyframes floatImage {
   0%, 100% {
     transform: translateY(0px);
   }
   50% {
     transform: translateY(-12px);
-  }
-}
-
-/* 📱 মোবাইল ও ট্যাবলেট রেসপন্সিভনেস */
-@media (max-width: 992px) {
-  .landingPageContainer nav {
-    padding: 1.2rem 2rem;
-  }
-
-  .landingMainContainer {
-    flex-direction: column;
-    text-align: center;
-    padding: 3rem 2rem;
-    gap: 2.5rem;
-  }
-
-  .heroContent {
-    max-width: 100%;
-  }
-
-  .heroTitle {
-    font-size: 2.6rem;
-  }
-
-  .heroDescription {
-    font-size: 1.05rem;
-  }
-
-  .heroImage {
-    max-height: 45vh;
-  }
-}
-
-@media (max-width: 576px) {
-  .landingPageContainer nav {
-    padding: 1rem 1.2rem;
-  }
-
-  .brandLogoHeading {
-    font-size: 1.4rem;
-  }
-
-  .navlist {
-    gap: 1rem;
-  }
-
-  .navItem {
-    font-size: 0.85rem;
-  }
-
-  .heroTitle {
-    font-size: 2.1rem;
-  }
-
-  .ctaButtonWrapper {
-    width: 100%;
   }
 }
 
@@ -255,7 +222,7 @@
   background: rgba(15, 23, 42, 0.6);
   backdrop-filter: blur(8px);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   color: #94a3b8;
 }
 
@@ -267,8 +234,6 @@
   color: #f1f5f9;
   font-weight: 600;
 }
-
-
 
 /* ==========================================
    HOME COMPONENT STYLES
@@ -298,6 +263,7 @@
   position: sticky;
   top: 0;
   z-index: 100;
+  gap: 12px;
 }
 
 .brandLogo {
@@ -313,7 +279,8 @@
 .navActions {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  gap: 0.9rem;
+  flex-wrap: wrap;
 }
 
 .historyBtn {
@@ -321,7 +288,7 @@
   align-items: center;
   gap: 6px;
   background: rgba(255, 255, 255, 0.05);
-  padding: 6px 16px;
+  padding: 6px 14px;
   border-radius: 30px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   cursor: pointer;
@@ -342,7 +309,7 @@
 
 .logoutBtn {
   border-radius: 30px !important;
-  padding: 6px 20px !important;
+  padding: 6px 18px !important;
   font-weight: 600 !important;
   text-transform: none !important;
   border: 1px solid rgba(239, 68, 68, 0.5) !important;
@@ -361,7 +328,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2rem 5rem;
+  padding: 2.5rem 5rem;
   gap: 3rem;
   max-width: 1400px;
   margin: 0 auto;
@@ -374,6 +341,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  width: 100%;
 }
 
 .heroCard {
@@ -381,16 +349,16 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 3rem;
+  padding: 2.8rem;
   border-radius: 28px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
 }
 
 .heroHeading {
-  font-size: 2.5rem;
+  font-size: 2.4rem;
   font-weight: 800;
   line-height: 1.25;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.2rem;
   color: #f8fafc;
 }
 
@@ -403,14 +371,14 @@
 .heroSubtext {
   color: #94a3b8;
   font-size: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.8rem;
   line-height: 1.6;
 }
 
 .joinInputGroup {
   display: flex;
   gap: 12px;
-  align-items: center;
+  align-items: stretch;
 }
 
 .joinBtn {
@@ -420,6 +388,7 @@
   padding: 12px 28px !important;
   border-radius: 12px !important;
   text-transform: none !important;
+  white-space: nowrap;
   box-shadow: 0 8px 20px rgba(255, 152, 57, 0.3) !important;
   transition: all 0.3s ease !important;
 }
@@ -435,6 +404,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  width: 100%;
 }
 
 .heroImageContainer {
@@ -444,33 +414,111 @@
   animation: float 4s ease-in-out infinite;
 }
 
-.heroImage {
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 25px 35px rgba(0, 0, 0, 0.6));
-}
-
 @keyframes float {
   0% { transform: translateY(0px); }
   50% { transform: translateY(-15px); }
   100% { transform: translateY(0px); }
 }
 
-/* 📱 রেসপন্সিভ স্টাইল */
-@media (max-width: 968px) {
-  .meetContainer {
-    flex-direction: column;
-    padding: 2rem 1.5rem;
-    text-align: center;
+/* ==========================================
+   TABLET & SMALL LAPTOP (max-width: 1024px)
+   ========================================== */
+@media (max-width: 1024px) {
+  .landingPageContainer nav,
+  .navBar {
+    padding: 1rem 2rem;
   }
 
+  .landingMainContainer,
+  .meetContainer {
+    flex-direction: column;
+    text-align: center;
+    padding: 2.5rem 2rem;
+    gap: 2.2rem;
+  }
+
+  .heroContent {
+    max-width: 100%;
+  }
+
+  .ctaButtonWrapper {
+    justify-content: center;
+  }
+
+  .heroTitle {
+    font-size: 2.6rem;
+  }
+
+  .heroCard {
+    padding: 2.2rem;
+  }
+
+  .heroImage {
+    max-height: 45vh;
+  }
+}
+
+/* ==========================================
+   MOBILE & SMALL TABLET (max-width: 768px)
+   ========================================== */
+@media (max-width: 768px) {
+  .landingPageContainer nav,
   .navBar {
-    padding: 1rem 1.5rem;
+    padding: 0.9rem 1.2rem;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .brandLogoHeading {
+    font-size: 1.45rem;
+    gap: 8px;
+  }
+
+  .brandLogoImg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .navlist,
+  .navActions {
+    gap: 8px;
+  }
+
+  .historyBtn {
+    padding: 5px 10px;
+  }
+
+  .historyText {
+    font-size: 0.8rem;
+  }
+
+  .logoutBtn {
+    padding: 5px 12px !important;
+    font-size: 0.8rem !important;
+  }
+
+  .landingMainContainer,
+  .meetContainer {
+    padding: 1.8rem 1.2rem;
+    gap: 1.8rem;
+  }
+
+  .heroTitle {
+    font-size: 2.1rem;
+  }
+
+  .heroDescription,
+  .heroSubtext {
+    font-size: 0.95rem;
+  }
+
+  .heroCard {
+    padding: 1.5rem;
+    border-radius: 20px;
   }
 
   .heroHeading {
-    font-size: 1.8rem;
+    font-size: 1.65rem;
   }
 
   .joinInputGroup {
@@ -479,5 +527,56 @@
 
   .joinBtn {
     width: 100%;
+    padding: 12px !important;
+  }
+
+  .ctaButtonWrapper {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .ctaButtonWrapper button,
+  .ctaLink {
+    width: 100%;
+    text-align: center;
+  }
+
+  .heroImageContainer {
+    max-width: 340px;
+  }
+
+  /* টেবিলগুলো মোবাইলে স্ক্রলযোগ্য রাখা */
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ==========================================
+   EXTRA SMALL MOBILE (max-width: 480px)
+   ========================================== */
+@media (max-width: 480px) {
+  .landingPageContainer nav,
+  .navBar {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0.85rem 1rem;
+  }
+
+  .navlist,
+  .navActions {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .heroTitle {
+    font-size: 1.8rem;
+  }
+
+  .heroHeading {
+    font-size: 1.45rem;
   }
 }

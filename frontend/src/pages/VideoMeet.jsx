@@ -64,7 +64,6 @@ export default function VideoMeetComponent() {
     let [xrayMode, setXrayMode] = useState('skull');
 
     let [showModal, setModal] = useState(false);
-    let [screenAvailable, setScreenAvailable] = useState(false);
 
     let [messages, setMessages] = useState([]);
     let [message, setMessage] = useState("");
@@ -172,7 +171,7 @@ export default function VideoMeetComponent() {
         }
     }, [videos, screen, xrayActive, focusedTarget]);
 
-    // লবি, মেইন স্টেজ বা PiP বক্স পরিবর্তন হলেই localVideoref-এ স্ট্রিম পুনরায় বাইন্ড করা
+    // লবি, মেইন স্টেজ বা PiP বক্স পরিবর্তন হলেই localVideoref-এ স্ট্রিম পুনরায় বাইন্ড করা
     useEffect(() => {
         if (localVideoref.current && window.localStream) {
             if (localVideoref.current.srcObject !== window.localStream) {
@@ -211,7 +210,7 @@ export default function VideoMeetComponent() {
             } else if (vErr?.name === "NotAllowedError") {
                 setCameraErrorMsg("ব্রাউজারে ক্যামেরা পারমিশন ব্লক করা আছে! Allow করুন।");
             } else {
-                setCameraErrorMsg("ক্যামেরা পাওয়া যাচ্ছে না। ক্যামেরা কানেকশন চেক করুন।");
+                setCameraErrorMsg("ক্যামেরা পাওয়া যাচ্ছে না। ক্যামেরা কানেকশন চেক করুন।");
             }
         }
 
@@ -237,12 +236,6 @@ export default function VideoMeetComponent() {
                 localVideoref.current.srcObject = userMediaStream;
                 localVideoref.current.play().catch(() => { });
             }
-        }
-
-        if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-            setScreenAvailable(true);
-        } else {
-            setScreenAvailable(false);
         }
     };
 
@@ -375,6 +368,7 @@ export default function VideoMeetComponent() {
 
     const startScreenShare = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+            alert("মোবাইল ফোনের ব্রাউজার সরাসরি স্ক্রিন শেয়ারিং সাপোর্ট করে না। স্ক্রিন শেয়ার করতে পিসি বা ল্যাপটপের Chrome/Edge ব্রাউজার ব্যবহার করুন।");
             setScreen(false);
             return;
         }
@@ -504,7 +498,6 @@ export default function VideoMeetComponent() {
                             if (!remoteStream) return;
 
                             setVideos((prevVideos) => {
-                                // ডুপ্লিকেট socketId বা নিজের স্ট্রিম সরিয়ে প্রতিটি ইউজারের জন্য মাত্র ১টি কার্ড রাখা
                                 const cleaned = prevVideos.filter(
                                     (v) => v.socketId !== socketIdRef.current && v.socketId !== socketListId
                                 );
@@ -572,38 +565,86 @@ export default function VideoMeetComponent() {
         return Object.assign(stream.getVideoTracks()[0], { enabled: false });
     };
 
-    let handleAudio = () => {
-        if (window.localStream) {
-            const audioTrack = window.localStream.getAudioTracks()[0];
-            if (audioTrack) {
-                audioTrack.enabled = !audioTrack.enabled;
-                setAudio(audioTrack.enabled);
+    // ১. সাউন্ড / মাইক অন-অফ বাটন (মোবাইল ও ডেস্কটপ উভয় ক্ষেত্রেই কাজ করবে)
+    let handleAudio = async () => {
+        try {
+            if (window.localStream && window.localStream.getAudioTracks().length > 0) {
+                const audioTrack = window.localStream.getAudioTracks()[0];
+                if (audioTrack.readyState === 'live' && audioTrack.label !== '') {
+                    const nextState = !audioTrack.enabled;
+                    audioTrack.enabled = nextState;
+                    setAudio(nextState);
+                    return;
+                }
             }
+
+            // শুরুতে মাইক না থাকলে নতুন করে চালু করা
+            const newAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const newAudioTrack = newAudioStream.getAudioTracks()[0];
+
+            if (!window.localStream) {
+                window.localStream = new MediaStream([newAudioTrack]);
+            } else {
+                window.localStream.getAudioTracks().forEach(t => t.stop());
+                window.localStream.addTrack(newAudioTrack);
+            }
+
+            setAudioAvailable(true);
+            setAudio(true);
+
+            for (let id in connections) {
+                if (id === socketIdRef.current) continue;
+                const sender = connections[id].getSenders().find(s => s.track && s.track.kind === 'audio');
+                if (sender) {
+                    await sender.replaceTrack(newAudioTrack);
+                } else {
+                    connections[id].addTrack(newAudioTrack, window.localStream);
+                }
+            }
+        } catch (err) {
+            alert("মাইক্রোফোন চালু করা যাচ্ছে না। ব্রাউজার সেটিংস থেকে Microphone Allow করুন।");
+            setAudio(false);
         }
     };
 
+    // ২. ভিডিও ক্যামেরা অন-অফ বাটন (মোবাইল ও ডেস্কটপ উভয় ক্ষেত্রেই কাজ করবে)
     let handleVideo = async () => {
-        const existingTracks = window.localStream ? window.localStream.getVideoTracks() : [];
-        if (existingTracks.length > 0 && existingTracks[0].readyState === 'live') {
-            existingTracks[0].enabled = !existingTracks[0].enabled;
-            setVideo(existingTracks[0].enabled);
-        } else {
+        try {
+            const existingTracks = window.localStream ? window.localStream.getVideoTracks() : [];
+            if (existingTracks.length > 0 && existingTracks[0].readyState === 'live' && existingTracks[0].label !== '') {
+                const nextState = !existingTracks[0].enabled;
+                existingTracks[0].enabled = nextState;
+                setVideo(nextState);
+                return;
+            }
+
             const freshStream = await acquireUserCameraStream();
             if (freshStream) {
-                window.localStream = freshStream;
                 const newVTrack = freshStream.getVideoTracks()[0];
+                if (window.localStream && newVTrack) {
+                    window.localStream.getVideoTracks().forEach(t => t.stop());
+                    const oldAudioTracks = window.localStream.getAudioTracks();
+                    window.localStream = new MediaStream([newVTrack, ...oldAudioTracks]);
+                } else {
+                    window.localStream = freshStream;
+                }
+
                 setVideo(Boolean(newVTrack));
                 if (localVideoref.current) {
-                    localVideoref.current.srcObject = freshStream;
+                    localVideoref.current.srcObject = window.localStream;
                     localVideoref.current.play().catch(() => { });
                 }
                 if (newVTrack) {
                     await replaceVideoTrackOnPeers(newVTrack);
                 }
             }
+        } catch (err) {
+            alert("ক্যামেরা চালু করা যাচ্ছে না। ব্রাউজার সেটিংস থেকে Camera Allow করুন।");
+            setVideo(false);
         }
     };
 
+    // ৩. স্ক্রিন শেয়ার অন-অফ বাটন
     let handleScreen = async () => {
         if (!screen) {
             await startScreenShare();
@@ -630,6 +671,7 @@ export default function VideoMeetComponent() {
         broadcastVideoTrackToPeers(xrayVideoTrack);
     };
 
+    // ৪. AI X-Ray (মানুষের চিহ্ন) অন-অফ বাটন
     const toggleXRay = () => {
         if (xrayActive) {
             setXrayActive(false);
@@ -639,6 +681,9 @@ export default function VideoMeetComponent() {
                 broadcastVideoTrackToPeers(normalTrack);
             }
         } else {
+            if (!video) {
+                handleVideo();
+            }
             setXrayActive(true);
             setFocusedTarget('self');
         }
@@ -798,7 +843,6 @@ export default function VideoMeetComponent() {
         }
     };
 
-    // ডুপ্লিকেট socketId বা একই stream.id বাদ দিয়ে ইউনিক রিমোট ভিডিও বের করা
     const uniqueRemoteVideos = videos.filter(
         (v, index, self) =>
             v.socketId !== socketIdRef.current &&
@@ -1019,7 +1063,7 @@ export default function VideoMeetComponent() {
                         )}
                     </div>
 
-                    {/* কোণার ছোট PiP ভিডিও (শুধুমাত্র ১টি বক্স দেখাবে) */}
+                    {/* কোণার ছোট PiP ভিডিও */}
                     {isRemoteOnMainStage ? (
                         <div
                             onClick={() => setFocusedTarget('self')}
@@ -1128,12 +1172,20 @@ export default function VideoMeetComponent() {
                         </div>
                     )}
 
-                    {/* চ্যাট উইন্ডো */}
+                    {/* চ্যাট উইন্ডো (মেসেজ বাটন চাপলে খুলবে, আবার চাপলে বা ✕ চাপলে বন্ধ হবে) */}
                     {showModal && (
                         <div className={styles.chatRoom}>
                             <div className={styles.chatContainer}>
                                 <div className={styles.chatHeader}>
                                     <h2>In-Call Messages</h2>
+                                    <IconButton
+                                        type="button"
+                                        size="small"
+                                        onClick={() => setModal(false)}
+                                        sx={{ color: "#9ca3af", '&:hover': { color: "#ffffff" } }}
+                                    >
+                                        ✕
+                                    </IconButton>
                                 </div>
                                 <div className={styles.chattingDisplay}>
                                     {messages.length !== 0 ? messages.map((item, index) => (
@@ -1173,33 +1225,66 @@ export default function VideoMeetComponent() {
                         </div>
                     )}
 
-                    {/* নিচের কন্ট্রোল বাটনবার */}
+                    {/* নিচের কন্ট্রোল বাটনবার (পিসি ও মোবাইল উভয়ের জন্য সব বাটন দৃশ্যমান ও অন/অফ সক্রিয়) */}
                     <div className={styles.buttonContainers}>
-                        <IconButton className={styles.controlBtn} onClick={handleVideo}>
+                        {/* ১. ভিডিও অন/অফ */}
+                        <IconButton
+                            type="button"
+                            className={styles.controlBtn}
+                            onClick={handleVideo}
+                            sx={{ backgroundColor: !video ? "rgba(239, 68, 68, 0.22) !important" : undefined }}
+                        >
                             {video ? <VideocamIcon /> : <VideocamOffIcon sx={{ color: "#ef4444" }} />}
                         </IconButton>
 
-                        <IconButton className={styles.controlBtn} onClick={handleAudio}>
+                        {/* ২. সাউন্ড / মাইক অন/অফ */}
+                        <IconButton
+                            type="button"
+                            className={styles.controlBtn}
+                            onClick={handleAudio}
+                            sx={{ backgroundColor: !audio ? "rgba(239, 68, 68, 0.22) !important" : undefined }}
+                        >
                             {audio ? <MicIcon /> : <MicOffIcon sx={{ color: "#ef4444" }} />}
                         </IconButton>
 
-                        {screenAvailable && (
-                            <IconButton className={styles.controlBtn} onClick={handleScreen}>
-                                {screen ? <StopScreenShareIcon sx={{ color: "#FF9839" }} /> : <ScreenShareIcon />}
-                            </IconButton>
-                        )}
+                        {/* ৩. স্ক্রিন শেয়ার বাটন (মোবাইলেও আর গায়েব হবে না) */}
+                        <IconButton
+                            type="button"
+                            className={styles.controlBtn}
+                            onClick={handleScreen}
+                            sx={{ backgroundColor: screen ? "rgba(255, 152, 57, 0.22) !important" : undefined }}
+                        >
+                            {screen ? <StopScreenShareIcon sx={{ color: "#FF9839" }} /> : <ScreenShareIcon />}
+                        </IconButton>
 
-                        <IconButton className={styles.controlBtn} onClick={toggleXRay} title="AI X-Ray Mirror">
+                        {/* ৪. AI X-Ray (মানুষের চিহ্ন) অন/অফ */}
+                        <IconButton
+                            type="button"
+                            className={styles.controlBtn}
+                            onClick={toggleXRay}
+                            title="AI X-Ray Mirror"
+                            sx={{ backgroundColor: xrayActive ? "rgba(56, 189, 248, 0.22) !important" : undefined }}
+                        >
                             <AccessibilityNewIcon sx={{ color: xrayActive ? "#38bdf8" : "inherit" }} />
                         </IconButton>
 
+                        {/* ৫. মেসেজ বক্স ওপেন/ক্লোজ */}
                         <Badge badgeContent={newMessages} color="primary">
-                            <IconButton className={styles.controlBtn} onClick={() => { setModal(!showModal); setNewMessages(0); }}>
-                                <ChatIcon />
+                            <IconButton
+                                type="button"
+                                className={styles.controlBtn}
+                                onClick={() => {
+                                    setModal((prev) => !prev);
+                                    setNewMessages(0);
+                                }}
+                                sx={{ backgroundColor: showModal ? "rgba(255, 152, 57, 0.22) !important" : undefined }}
+                            >
+                                <ChatIcon sx={{ color: showModal ? "#FF9839" : "inherit" }} />
                             </IconButton>
                         </Badge>
 
-                        <IconButton className={styles.endCallBtn} onClick={handleEndCall}>
+                        {/* ৬. কল এন্ড / শাটডাউন বাটন */}
+                        <IconButton type="button" className={styles.endCallBtn} onClick={handleEndCall}>
                             <CallEndIcon />
                         </IconButton>
                     </div>
